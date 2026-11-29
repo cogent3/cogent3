@@ -64,7 +64,7 @@ extra = [
     "ipython",
     "ipywidgets",
     "jupyterlab",
-    "kaleido",
+    "kaleido>=1.5.2",
     "notebook",
     "pandas",
     "pillow",
@@ -81,7 +81,7 @@ test = [
     # resolution fails elsewhere
     "piqtree>=0.8.0; python_version > '3.11' and python_version <= '3.14' and ((sys_platform == 'linux' and platform_machine == 'x86_64') or (sys_platform == 'darwin' and platform_machine == 'arm64') or (sys_platform == 'win32' and platform_machine == 'AMD64'))",
     "ruff==0.17.4",
-    "kaleido",
+    "kaleido>=1.5.2",
     "pandas",
     "plotly",
     "psutil",
