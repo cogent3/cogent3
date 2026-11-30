@@ -1721,18 +1721,19 @@ class PhyloNode:
     def unrooted(self) -> Self:
         """A tree with at least 3 children at the root."""
         constructor = self._default_tree_constructor()
-        need_to_expand = len(self.children) < 3
+        expanded = None
+        if len(self.children) < 3:
+            expanded = next((child for child in self.children if child.children), None)
+        expanded_length = None if expanded is None else expanded.length
         new_children: list[Self] = []
         for oldnode in self.children:
-            if oldnode.children and need_to_expand:
-                for sib in oldnode.children:
-                    new_sib = sib.deepcopy()
-                    if new_sib.length is not None and oldnode.length is not None:
-                        new_sib.length += oldnode.length
-                    new_children.append(new_sib)
-                need_to_expand = False
-            else:
-                new_children.append(oldnode.deepcopy())
+            if oldnode is expanded:
+                new_children.extend(sib.deepcopy() for sib in oldnode.children)
+                continue
+            new_child = oldnode.deepcopy()
+            if expanded_length is not None:
+                new_child.length = (new_child.length or 0) + expanded_length
+            new_children.append(new_child)
         return constructor(self, new_children, None)
 
     def rooted_at(self, edge_name: str) -> Self:
