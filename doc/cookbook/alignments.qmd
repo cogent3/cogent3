@@ -170,6 +170,41 @@ or by the `format` argument.
 aln.write("sample", format_name="fasta")
 ```
 
+#### Registering a third-party sequence writer
+
+A writer plugin subclasses `SequenceWriterBase` and implements `name`,
+`supported_suffixes`, and `formatted()`. For example, put the following in
+`example_writer.py` to write a simple tab-separated name and sequence format:
+
+```python
+from cogent3.format.sequence import SequenceWriterBase
+
+
+class TabSequenceWriter(SequenceWriterBase):
+    @property
+    def name(self):
+        return "tabseq"
+
+    @property
+    def supported_suffixes(self):
+        return {"tabseq"}
+
+    def formatted(self, seqcoll, **kwargs):
+        return "".join(f"{name}\t{seq}\n" for name, seq in seqcoll.to_dict().items())
+```
+
+Register the class in your distribution's `pyproject.toml` and install that
+distribution in the same environment as Cogent3:
+
+```toml
+[project.entry-points."cogent3.format.sequence"]
+tabseq = "example_writer:TabSequenceWriter"
+```
+
+After installation, use `aln.write("sample.tabseq", format_name="tabseq")`
+to select the writer explicitly. `available_seq_formats()` lists read formats.
+Only enable `saves_metadata` if your writer actually serializes metadata.
+
 ```{python}
 #| include: false
 
