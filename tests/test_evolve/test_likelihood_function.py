@@ -2366,6 +2366,37 @@ def test_get_ens_tree_gn(gn_mod):
     assert ens == tree_lengths
 
 
+def test_get_ens_tree_gn_gamma():
+    from scipy.integrate import quad
+    from scipy.linalg import expm
+
+    aln = make_aligned_seqs(
+        {"a": "AACTGATC", "b": "TACTGATG", "c": "TACGCATG"}, moltype="dna"
+    )
+    source_tree = make_tree("((a:0.4,b:0.7)internal:0.6,c:0.8)")
+    model = GN(distribution="gamma", with_rate=True)
+    lf = model.make_likelihood_function(source_tree, bins=4)
+    lf.set_alignment(aln)
+    priors = lf.get_bin_prior_probs()
+
+    expected = {}
+    for edge, parent in source_tree.child_parent_map().items():
+        expected[edge] = 0.0
+        for bin_name in lf.bin_names:
+            duration = lf.get_param_value("length", edge=edge, bin=bin_name)
+            rate = lf.get_param_value("rate", bin=bin_name)
+            q = numpy.asarray(lf.get_rate_matrix_for_edge(edge, bin=bin_name)) * rate
+            motif = numpy.asarray(lf.get_motif_probs_by_node(bin=bin_name)[parent])
+            integral, _ = quad(
+                lambda t: -(motif @ expm(t * q)) @ numpy.diag(q), 0, duration
+            )
+            expected[edge] += priors[bin_name] * integral
+
+    tree = lf.get_ens_tree()
+    for edge in tree.get_edge_vector(include_root=False):
+        assert_allclose(edge.length, expected[edge.name])
+
+
 def test_get_ens_tree_discrete(bh_model):
     # should fail with a discrete-time model
     with pytest.raises(TypeError):

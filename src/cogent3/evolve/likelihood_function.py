@@ -768,7 +768,6 @@ class LikelihoodFunction(ParameterController):
         ----------
         motif_probs : dict or DictArray
             an item for each edge of the tree. Computed if not provided.
-            Rate mixtures use branch-specific probabilities for each bin instead.
         """
         if motif_probs is None:
             motif_probs = self.get_motif_probs_by_node()
@@ -801,6 +800,8 @@ class LikelihoodFunction(ParameterController):
         ----------
         motif_probs : dict or DictArray
             an item for each edge of the tree. Computed if not provided.
+            Nonstationary rate mixtures compute probabilities separately for
+            each bin and do not use this argument.
         """
         from cogent3.evolve.ns_substitution_model import (
             DiscreteSubstitutionModel,
@@ -821,7 +822,7 @@ class LikelihoodFunction(ParameterController):
                     ens[edge] = sum(
                         prior_probs[b] * expected_number_subs(
                             bin_motifs[b][parent],
-                            self.get_rate_matrix_for_edge(edge, bin=b),
+                            self.get_param_value("Qd", edge=edge, bin=b).Q,
                             self.get_param_value("length", edge=edge, bin=b),
                         )
                         for b in self.bin_names
