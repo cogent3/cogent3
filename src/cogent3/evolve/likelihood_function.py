@@ -668,12 +668,11 @@ class LikelihoodFunction(ParameterController):
             DiscreteSubstitutionModel,
         )
 
-        mprobs = self.get_motif_probs_by_node()
         if isinstance(self.model, DiscreteSubstitutionModel):
             msg = "cannot get ENS for discrete-time models"
             raise TypeError(msg)
 
-        ens = self.get_lengths_as_ens(motif_probs=mprobs)
+        ens = self.get_lengths_as_ens()
 
         tree = self._tree.deepcopy()
         for edge in tree.get_edge_vector(include_root=False):
@@ -769,6 +768,7 @@ class LikelihoodFunction(ParameterController):
         ----------
         motif_probs : dict or DictArray
             an item for each edge of the tree. Computed if not provided.
+            Rate mixtures use branch-specific probabilities for each bin instead.
         """
         if motif_probs is None:
             motif_probs = self.get_motif_probs_by_node()
@@ -806,10 +806,30 @@ class LikelihoodFunction(ParameterController):
             DiscreteSubstitutionModel,
         )
 
-        if motif_probs is None:
-            motif_probs = self.get_motif_probs_by_node()
-
         edge_parent = self.tree.child_parent_map()
+        if (
+            len(self.bin_names or ()) > 1
+            and not isinstance(self.model, (DiscreteSubstitutionModel, substitution_model.Stationary))
+        ):
+            prior_probs = self.get_bin_prior_probs()
+            bin_motifs = {
+                b: self.get_motif_probs_by_node(bin=b) for b in self.bin_names
+            }
+            ens = {}
+            for edge, parent in edge_parent.items():
+                try:
+                    ens[edge] = sum(
+                        prior_probs[b] * expected_number_subs(
+                            bin_motifs[b][parent],
+                            self.get_rate_matrix_for_edge(edge, bin=b),
+                            self.get_param_value("length", edge=edge, bin=b),
+                        )
+                        for b in self.bin_names
+                    )
+                except (InvalidScopeError, KeyError):
+                    ens[edge] = numpy.nan
+            return ens
+
         lengths = {}
         for e in edge_parent:
             try:
@@ -822,6 +842,8 @@ class LikelihoodFunction(ParameterController):
             return lengths
 
         if not isinstance(self.model, substitution_model.Stationary):
+            if motif_probs is None:
+                motif_probs = self.get_motif_probs_by_node()
             ens = {}
             for e in edge_parent:
                 if lengths[e] is not None:
