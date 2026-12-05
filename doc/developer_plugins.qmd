@@ -1,0 +1,83 @@
+---
+title: "Developing Cogent3 plugins"
+---
+
+Cogent3 discovers plugins from Python distribution entry points. Put each plugin in
+an installable package, declare its entry point in `pyproject.toml`, and install
+the package in the same environment as Cogent3.
+
+## Sequence format parsers
+
+Subclass `SequenceParserBase` and register the class in the `cogent3.parse.sequence`
+entry-point group. The [PHYLIP parser](https://github.com/cogent3/cogent3/blob/develop/src/cogent3/parse/sequence.py)
+shows how to declare supported suffixes and translate input into sequence data.
+Test the plugin with `load_aligned_seqs()` or `load_unaligned_seqs()`, depending on
+the format, and describe any limitations in the parser's aligned and unaligned capabilities.
+
+## Sequence format writers
+
+A writer plugin subclasses `SequenceWriterBase` and implements `name`,
+`supported_suffixes`, and `formatted()`. For example, put the following in
+`example_writer.py` to write a simple tab-separated name and sequence format:
+
+```python
+from cogent3.format.sequence import SequenceWriterBase
+
+
+class TabSequenceWriter(SequenceWriterBase):
+    @property
+    def name(self):
+        return "tabseq"
+
+    @property
+    def supported_suffixes(self):
+        return {"tabseq"}
+
+    def formatted(self, seqcoll, **kwargs):
+        return "".join(f"{name}\t{seq}\n" for name, seq in seqcoll.to_dict().items())
+```
+
+Register the class in your distribution's `pyproject.toml` and install that
+distribution in the same environment as Cogent3:
+
+```toml
+[project.entry-points."cogent3.format.sequence"]
+tabseq = "example_writer:TabSequenceWriter"
+```
+
+After installation, use `aln.write("sample.tabseq")` to infer the writer from the suffix or `aln.write("sample", format_name="tabseq")` to name it explicitly.
+The writer receives the alignment or sequence collection, whose `to_dict()` method gives a mapping of names to sequences.
+`available_seq_formats()` lists read formats.
+Only enable `saves_metadata` if your writer actually serializes metadata.
+
+## Sequence storage drivers
+
+Use `cogent3.storage.unaligned_seqs` for a `SeqsDataABC` implementation and
+`cogent3.storage.aligned_seqs` for an `AlignedSeqsDataABC` implementation. See
+[the built-in driver implementations](https://github.com/cogent3/cogent3/blob/develop/src/cogent3/core/seq_storage.py)
+for the required methods and construction patterns. The entry point name is
+the `storage_backend` used at load time.
+
+## Hooks
+
+The `cogent3.hook` group uses shared, defined entry-point names. For example,
+`count_kmers` is a factory whose result takes a list of sequence strings and
+returns a NumPy integer array. See the [hook registry](https://github.com/cogent3/cogent3/blob/develop/src/cogent3/_plugin.py)
+for its constructor and return contract, and [the k-mer example](cookbook/alignments.qmd)
+for selecting a provider with `use_hook`.
+
+## Apps
+
+Decorate a typed function or a class with a typed `main()` method using
+`scinexus.composable.define_app`. Register it in the `cogent3.app` entry-point
+group. A user creates an app with `get_app()` and can compose it with other
+apps. The [plugin tests](https://github.com/cogent3/cogent3/blob/develop/tests/test_app/test_plugins.py)
+include a minimal uppercase function and class registered through the same interface.
+
+## Proposing a new hook
+
+Open a [GitHub discussion](https://github.com/cogent3/cogent3/discussions) with
+the workflow the existing interfaces cannot cover, a minimal plugin example,
+the proposed input and output types, and the fallback behavior when no plugin
+is installed. The [contributor guide](https://github.com/cogent3/c3dev/wiki)
+describes the project's development workflow.
