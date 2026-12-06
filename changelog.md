@@ -1,4 +1,38 @@
 
+<a id='changelog-2026.12.6'></a>
+# Changes in release "2026.12.6"
+
+This is a bug-fix release.
+
+## Contributors
+
+- @chenyangsu who identied and fixed 🚀 a bug affecting propagation
+  of branch lengths when unrooting trees.
+- @r3vpwnx who identified and reported code execution vulnerabilities
+  in `load_table` and `model_result`.
+
+## Bug fixes
+
+- Unrooting was handling node lengths incorrectly.
+- `load_table` no longer executes code in delimited files. Cells of
+  non-numeric columns are converted with `ast.literal_eval` instead of
+  `eval`, so Python literals such as `(1, 2)` or `None` are still converted
+  but expressions such as `1+2` or `sum` now remain strings. Addresses #2838.
+- `model_result` no longer evaluates the `stat` value when deserialised
+  from JSON. Only `"sum"` and `"max"` are accepted, and any other value
+  raises a `ValueError`.
+
+## Documentation
+
+- The `load_table` docstring warns that pickled tables (`.pickle`, `.pkl`,
+  including compressed forms) can execute arbitrary code and should only be
+  loaded from trusted sources.
+
+## Discontinued
+
+- The deprecated `cogent3.util.warning` module has been removed. Use
+  `scinexus.warning` instead.
+
 <a id='changelog-2026.11.17'></a>
 # Changes in release "2026.11.17"
 

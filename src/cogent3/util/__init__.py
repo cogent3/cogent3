@@ -10,5 +10,4 @@ __all__ = [
     "table",
     "transform",
     "union_dict",
-    "warning",
 ]
