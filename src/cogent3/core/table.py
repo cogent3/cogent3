@@ -2828,6 +2828,11 @@ def load_table(
         output format when using str(Table)
     skip_inconsistent
         skips rows that have different length to header row
+
+    Warnings
+    --------
+    Pickle format files can execute arbitrary code. Only load pickled tables
+    from trusted sources.
     """
     if not any(isinstance(filename, t) for t in (str, pathlib.PurePath)):
         msg = "filename must be string or Path, perhaps you want make_table()"
