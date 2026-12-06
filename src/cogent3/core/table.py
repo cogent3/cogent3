@@ -9,6 +9,7 @@ simple text format.
 Table can read pickled and delimited formats.
 """
 
+import ast
 import csv
 import json
 import os
@@ -171,14 +172,14 @@ def cast_str_to_array(values, static_type=False):
     if static_type or result is not values:
         return result
 
-    # we handle mixed types by using eval
+    # we handle mixed types by using literal_eval
     result = []
     all_fail = True
     for v in values:
         try:
-            v = eval(v)
+            v = ast.literal_eval(v)
             all_fail = False
-        except (TypeError, NameError, SyntaxError):
+        except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
             # syntax error from empty strings
             pass
         result.append(v)

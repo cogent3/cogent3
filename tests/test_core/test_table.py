@@ -1709,6 +1709,34 @@ def test_cast_str_to_array():
     assert r[-1] == ()
 
 
+@pytest.mark.parametrize(
+    "cell",
+    [
+        "sum",
+        "1+2",
+        "__import__('os').getcwd()",
+        "lambda: 1",
+        "{[]: 1}",
+        pytest.param("-" * 100_000 + "1", id="minus_chain"),
+        pytest.param("1" + "+1" * 200_000, id="plus_chain"),
+    ],
+)
+def test_cast_str_to_array_does_not_evaluate_code(cell):
+    r = cast_str_to_array(["(1, 2)", cell], static_type=False)
+    assert r[0] == (1, 2)
+    assert r[1] == cell
+
+
+def test_load_table_does_not_execute_cell(tmp_path):
+    marker = tmp_path / "executed"
+    cell = f"__import__('pathlib').Path({str(marker)!r}).touch()"
+    path = tmp_path / "results.tsv"
+    path.write_text(f"gene\tlnL\nalpha\t-120.5\n{cell}\t-77.0\n")
+    t = load_table(path)
+    assert not marker.exists()
+    assert t.columns["gene"].tolist() == ["alpha", cell]
+
+
 def test_filtering_parser():
     # filters rows
     expect = []
