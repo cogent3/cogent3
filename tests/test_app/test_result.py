@@ -272,6 +272,25 @@ def test_model_result_repr_str():
     assert isinstance(repr(mr), str)
 
 
+@pytest.mark.parametrize(("name", "expect"), [("sum", sum), ("max", max)])
+def test_model_result_stat_from_name(name, expect):
+    mr = model_result(source="blah", stat=name)
+    assert mr._stat is expect
+
+
+@pytest.mark.parametrize("name", ["min", "__import__('os').getcwd"])
+def test_model_result_invalid_stat_name(name):
+    with pytest.raises(ValueError):
+        model_result(source="blah", stat=name)
+
+
+def test_model_result_deserialise_invalid_stat():
+    data = model_result(source="blah").to_rich_dict()
+    data["result_construction"]["stat"] = "__import__('os').getcwd"
+    with pytest.raises(ValueError):
+        deserialise_object(data)
+
+
 def test_model_result_invalid_setitem():
     """model_result raise TypeError if trying to set incorrect item type"""
     mr = model_result(source="blah")
