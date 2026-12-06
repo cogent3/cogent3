@@ -138,7 +138,11 @@ class model_result(generic_result):
     ) -> None:
         super().__init__(source)
         if type(stat) == str:
-            stat = eval(stat)
+            stats = {"sum": sum, "max": max}
+            if stat not in stats:
+                msg = f"stat must be 'sum' or 'max', not {stat!r}"
+                raise ValueError(msg)
+            stat = stats[stat]
 
         self._construction_kwargs.update(
             {
