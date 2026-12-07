@@ -1666,6 +1666,68 @@ def test_get_seq_copy_annotations(mk_cls, data):
     close_dbs(got, coll)
 
 
+def _member_view(coll, view):
+    if view == "coll_rc":
+        return coll.rc().get_seq("a")
+    seq = coll.get_seq("a")
+    if view == "seq_rc":
+        return seq.rc()
+    if view == "slice_then_reverse":
+        return seq[1:][::-1]
+    return seq[view]
+
+
+@pytest.mark.parametrize(
+    ("mk_cls", "data"),
+    [
+        (
+            c3_alignment.make_unaligned_seqs,
+            {"a": "AAACCCGGGAAT", "b": "AAACCCGGGAAT"},
+        ),
+        (
+            c3_alignment.make_aligned_seqs,
+            {"a": "AA-ACCCGGGAAT", "b": "AAACCCGGGAAT-"},
+        ),
+    ],
+)
+@pytest.mark.parametrize("offset", [0, 100])
+@pytest.mark.parametrize(
+    ("view", "expect"),
+    [
+        ("coll_rc", "ACCC"),
+        ("seq_rc", "ACCC"),
+        (slice(None, None, 2), "AC"),
+        (slice(None, 0, -1), "ACCC"),
+        (slice(None, None, -2), "CC"),
+        ("slice_then_reverse", "ACCC"),
+    ],
+)
+def test_member_view_features_with_offset(mk_cls, data, offset, view, expect):
+    db = GffAnnotationDb()
+    db.add_feature(
+        seqid="a", biotype="gene", name="ga", spans=[(offset + 2, offset + 6)]
+    )
+    coll = mk_cls(data, moltype="dna", offset={"a": offset}, annotation_db=db)
+    member = _member_view(coll, view)
+    assert [str(f.get_slice()) for f in member.get_features(name="ga")] == [expect]
+    close_dbs(coll)
+
+
+@pytest.mark.parametrize(
+    "mk_cls", [c3_alignment.make_unaligned_seqs, c3_alignment.make_aligned_seqs]
+)
+def test_partial_feature_before_offset_on_reversed_member(mk_cls):
+    data = {"a": "AAACCCGGGAAT", "b": "AAACCCGGGAAT"}
+    db = GffAnnotationDb()
+    db.add_feature(seqid="a", biotype="gene", name="ga", spans=[(95, 104)])
+    coll = mk_cls(data, moltype="dna", offset={"a": 100}, annotation_db=db)
+    fwd = coll.get_seq("a").get_features(name="ga", allow_partial=True)
+    rev = coll.rc().get_seq("a").get_features(name="ga", allow_partial=True)
+    assert [str(f.get_slice()) for f in fwd] == ["AAAC"]
+    assert [str(f.get_slice()) for f in rev] == ["AAAC"]
+    close_dbs(coll)
+
+
 @pytest.fixture
 def gap_ambig_seqs():
     return {"s1": "ATGRY?", "s2": "T-AG??"}

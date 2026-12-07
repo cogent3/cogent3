@@ -1339,26 +1339,16 @@ class Sequence(AnnotatableMixin):
         if parent_id is None:
             return None
 
+        # the storage offset is applied inside the slice record because a
+        # reversed or stepped record transforms it along with the position
+        sr = self._seq.slice_record.copy()
+        sr.offset += self._seq.parent_offset
         # we set include_boundary=False because start is inclusive indexing,
         # i,e., the start cannot be equal to the length of the view
-        parent_offset = self._seq.parent_offset
-        sr = self._seq.slice_record
-        query_start = (
-            sr.absolute_position(
-                start,
-                include_boundary=False,
-            )
-            + parent_offset
-        )
+        query_start = sr.absolute_position(start, include_boundary=False)
         # we set include_boundary=True because stop is exclusive indexing,
         # i,e., the stop can be equal to the length of the view
-        query_stop = (
-            sr.absolute_position(
-                stop,
-                include_boundary=True,
-            )
-            + parent_offset
-        )
+        query_stop = sr.absolute_position(stop, include_boundary=True)
 
         query_start, query_stop = (
             min(query_stop, query_start),
@@ -1395,8 +1385,7 @@ class Sequence(AnnotatableMixin):
             # current view
             spans = numpy.array(feature["spans"], dtype=int)
             for i, v in enumerate(spans.ravel()):
-                rel_pos = sr.relative_position(v) - parent_offset
-                spans.ravel()[i] = rel_pos
+                spans.ravel()[i] = sr.relative_position(v)
 
             if sr.is_reversed:
                 # see above comment
