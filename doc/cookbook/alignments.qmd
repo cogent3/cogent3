@@ -170,6 +170,8 @@ or by the `format` argument.
 aln.write("sample", format_name="fasta")
 ```
 
+See [Developing Cogent3 plugins](../developer_plugins.qmd) to register your own writers.
+
 ```{python}
 #| include: false
 
