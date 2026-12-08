@@ -182,6 +182,11 @@ class Drawable:
     def add_trace(self, trace: UnionDict | dict[str, Any]) -> None:
         self.traces.append(UnionDict(trace))
 
+    def add_annotation(self, annotation: UnionDict | dict[str, Any]) -> None:
+        """Add a Plotly annotation to this figure's layout."""
+        annotations = self.layout.get("annotations") or ()
+        self.layout["annotations"] = [*annotations, UnionDict(annotation)]
+
     def bound_to(self, obj: T) -> T:
         """returns obj with self bound to it"""
         return bind_drawable(obj, self)
