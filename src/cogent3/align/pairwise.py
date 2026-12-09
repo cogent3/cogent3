@@ -7,6 +7,7 @@ produced by the same code."""
 # Should probably set to about half of physical memory / PointerEncoder.bytes
 HIRSCHBERG_LIMIT = 10**8
 import warnings
+from typing import Any
 
 import numpy
 
@@ -344,7 +345,7 @@ class Pair:
         track,
         track_encoding,
         viterbi,
-        **kw,
+        **kw: Any,
     ):
         (match_scores, (xscores, yscores)) = scores
         match_scores = ascontiguousarray(match_scores, dtype="float64")
@@ -1004,7 +1005,7 @@ class ReversiblePairEmissionProbs:
         self.length = length
         self.midpoint = self._makePairEmissionProbs(0.5)
 
-    def dp(self, *args, **kw):
+    def dp(self, *args: Any, **kw: Any):
         return self.midpoint.dp(*args, **kw)
 
     def _makePairEmissionProbs(self, ratio):
@@ -1078,7 +1079,7 @@ class PairHMM:
         self._transition_matrix = adapt_pair_tm(transition_matrix, finite=finite)
         self.results = {}
 
-    def _getDPResult(self, **kw):
+    def _getDPResult(self, **kw: Any):
         dp_options = DPFlags(**kw)
         if dp_options not in self.results:
             self.results[dp_options] = self.emission_probs.dp(
@@ -1087,10 +1088,10 @@ class PairHMM:
             )
         return self.results[dp_options]
 
-    def get_forward_score(self, **kw):
+    def get_forward_score(self, **kw: Any):
         return self._getDPResult(viterbi=False, **kw)
 
-    def _get_posterior_probs(self, tb, **kw):
+    def _get_posterior_probs(self, tb, **kw: Any):
         cells = tb.asStatePosTuples()
         score = self.get_forward_score(**kw)
         dp_options = DPFlags(viterbi=False, **kw)
@@ -1106,12 +1107,14 @@ class PairHMM:
         )[::-1]
         return fwd + bck - score
 
-    def get_viterbi_path(self, local=False, **kw):
+    def get_viterbi_path(self, local=False, **kw: Any):
         result = self._getDPResult(viterbi=True, local=local, **kw)
         VP = LocalViterbiPath if local else GlobalViterbiPath
         return VP(self, result)
 
-    def get_viterbi_score_and_alignment(self, ratio=None, posterior_probs=False, **kw):
+    def get_viterbi_score_and_alignment(
+        self, ratio=None, posterior_probs=False, **kw: Any
+    ):
         assert ratio in [None, 0.5], ratio
         vpath = self.get_viterbi_path(**kw)
         result_tuple = (vpath.get_score(), vpath.get_alignment())

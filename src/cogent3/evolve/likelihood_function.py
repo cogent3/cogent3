@@ -2,6 +2,7 @@ import json
 import random
 from collections import defaultdict
 from copy import deepcopy
+from typing import Any
 
 import numpy
 from scinexus.misc import get_object_provenance
@@ -300,7 +301,7 @@ class LikelihoodFunction(ParameterController):
                 result[key] = self.get_psub_for_edge(edge_name)
         return result
 
-    def get_psub_for_edge(self, name, **kw):
+    def get_psub_for_edge(self, name, **kw: Any):
         """returns the substitution probability matrix for the named edge
 
         Parameters
@@ -383,7 +384,7 @@ class LikelihoodFunction(ParameterController):
 
         return result
 
-    def get_rate_matrix_for_edge(self, name, calibrated=True, **kw):
+    def get_rate_matrix_for_edge(self, name, calibrated=True, **kw: Any):
         """returns the rate matrix (Q) for the named edge
 
         Parameters

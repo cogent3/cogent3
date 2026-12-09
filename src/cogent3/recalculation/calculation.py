@@ -1,6 +1,7 @@
 import os
 import time
 import warnings
+from typing import Any
 
 import numpy
 
@@ -292,7 +293,7 @@ class Calculator:
         lines.append("}")
         return "\n".join(lines).replace("edge", "egde").replace("QQQ", "edge")
 
-    def optimise(self, **kw) -> None:
+    def optimise(self, **kw: Any) -> None:
         x = self.get_value_array()
         low, high = self.get_bounds_vectors()
         # due to numerical precision, it occasionally happens that

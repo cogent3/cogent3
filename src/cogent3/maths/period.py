@@ -1,3 +1,5 @@
+from typing import Any
+
 from numpy import (
     arange,
     array,
@@ -189,7 +191,7 @@ class Ipdft(_PeriodEstimator):
 class Goertzel(_PeriodEstimator):
     """Computes the power of a signal for a specific period"""
 
-    def __init__(self, length=None, period=None, **kwargs) -> None:
+    def __init__(self, length=None, period=None, **kwargs: Any) -> None:
         assert period is not None, "Goertzel requires a period"
         super().__init__(length=length, period=period)
 
@@ -303,7 +305,7 @@ def hybrid(x, llim=None, ulim=None, period=None, return_all=False):
     return hybrid_calc(x)
 
 
-def dft(x, **kwargs):
+def dft(x, **kwargs: Any):
     """
     Return discrete fft and corresponding periods for signal x
     """

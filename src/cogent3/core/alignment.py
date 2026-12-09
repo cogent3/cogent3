@@ -2717,7 +2717,7 @@ class SequenceCollection(CollectionBase[c3_sequence.Sequence]):
         self,
         k: int = 1,
         use_hook: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> NumpyIntArrayType:
         """return kmer counts for each sequence
 

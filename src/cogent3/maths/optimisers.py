@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import warnings
 from functools import singledispatch
+from typing import Any
 
 import numpy
 from scinexus.progress import Progress, get_progress
@@ -36,7 +37,7 @@ def unsteady_progress_indicator(ctx, label="", start=0.0, end=1.0):
     label = label.rjust(5)
     goal = [1.0e-20]
 
-    def _display_progress(remaining, *args):
+    def _display_progress(remaining, *args: Any):
         # the first element is a numpy array, which can be
         # a scalar array, i.e. ndim==0. We use the tolist() method to
         # cast to a standard python type.
@@ -91,7 +92,7 @@ def bounded_function(f, lower_bounds, upper_bounds, report_error=False):
     rather than bothering the real function with invalid input.
     This is enough to get some unbounded optimisers working on bounded problems"""
 
-    def _wrapper(x, **kw):
+    def _wrapper(x, **kw: Any):
         if numpy.all(numpy.logical_and(lower_bounds <= x, x <= upper_bounds)):
             return f(x, **kw)
         pos = numpy.logical_or(x <= lower_bounds, x >= upper_bounds)
@@ -109,7 +110,7 @@ def bounds_exception_catching_function(f):
     out_of_bounds_value = -numpy.inf
     acceptable_inf = numpy.isneginf
 
-    def _wrapper(x, **kw):
+    def _wrapper(x, **kw: Any):
         try:
             result = f(x, **kw)
             if not numpy.isfinite(result) and not acceptable_inf(result):
@@ -122,7 +123,7 @@ def bounds_exception_catching_function(f):
     return _wrapper
 
 
-def minimise(f, *args, **kw):
+def minimise(f, *args: Any, **kw: Any):
     """See maximise"""
 
     def nf(x):
@@ -145,7 +146,7 @@ def maximise(
     show_progress: bool | Progress | dict[str, Any] = False,  # type: ignore[type-arg]
     return_eval_count=False,
     warn=False,
-    **kw,
+    **kw: Any,
 ):
     """
     Find input values that optimise this function.

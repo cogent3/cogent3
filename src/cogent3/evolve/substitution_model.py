@@ -35,7 +35,7 @@ import json
 import warnings
 from collections.abc import Callable
 from copy import deepcopy
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy
 from numpy.linalg import svd
@@ -245,7 +245,7 @@ class _SubstitutionModel:
                 motif_probs_from_data = True
         self.motif_probs_from_align = motif_probs_from_data
 
-    def __getnewargs_ex__(self, *args, **kw):
+    def __getnewargs_ex__(self, *args: Any, **kw: Any):
         data = self.to_rich_dict(for_pickle=True)
         return (), data
 
@@ -307,7 +307,7 @@ class _SubstitutionModel:
         """Return the dictionary of motif probabilities."""
         return self.motif_probs.copy()
 
-    def set_param_controller_motif_probs(self, pc, mprobs, **kw):
+    def set_param_controller_motif_probs(self, pc, mprobs, **kw: Any):
         return self.mprob_model.set_param_controller_motif_probs(pc, mprobs, **kw)
 
     def make_likelihood_function(
@@ -321,7 +321,7 @@ class _SubstitutionModel:
         space: str | None = None,
         default_length: float = 1.0,
         warn=False,
-        **kw,
+        **kw: Any,
     ):
         """
         construct a likelihood function with this substitution model
@@ -416,7 +416,7 @@ class _SubstitutionModel:
         # to retrieve the correct (adapted) alignment.
         return AlignmentAdaptDefn(model, align)
 
-    def adapt_motif_probs(self, motif_probs, **kwargs):
+    def adapt_motif_probs(self, motif_probs, **kwargs: Any):
         return self.mprob_model.adapt_motif_probs(motif_probs, **kwargs)
 
     def calc_monomer_probs(self, word_probs):
@@ -499,7 +499,7 @@ class _ContinuousSubstitutionModel(_SubstitutionModel):
         ordered_param=None,
         distribution=None,
         partitioned_params=None,
-        **kw,
+        **kw: Any,
     ) -> None:
         """
         with_rate: bool
@@ -603,7 +603,7 @@ class _ContinuousSubstitutionModel(_SubstitutionModel):
                 gap_end = i
         return True
 
-    def calcQ(self, word_probs, mprobs_matrix, *params):
+    def calcQ(self, word_probs, mprobs_matrix, *params: Any):
         Q = self.calc_exchangeability_matrix(word_probs, *params)
         row_totals = Q.sum(axis=1)
         Q -= numpy.diag(row_totals)
@@ -712,7 +712,7 @@ class _ContinuousSubstitutionModel(_SubstitutionModel):
 class StationaryQ:
     "Contains the Original Definition of calcQ"
 
-    def calcQ(self, word_probs, mprobs_matrix, *params):
+    def calcQ(self, word_probs, mprobs_matrix, *params: Any):
         Q = self.calc_exchangeability_matrix(word_probs, *params)
         Q *= mprobs_matrix
         row_totals = Q.sum(axis=1)
@@ -726,7 +726,7 @@ class Empirical(StationaryQ, _ContinuousSubstitutionModel):
     matrix."""
 
     @extend_docstring_from(_ContinuousSubstitutionModel.__init__)
-    def __init__(self, alphabet, rate_matrix, **kw) -> None:
+    def __init__(self, alphabet, rate_matrix, **kw: Any) -> None:
         """
         - rate_matrix: The instantaneous rate matrix
         """
@@ -756,7 +756,7 @@ class Parametric(_ContinuousSubstitutionModel):
     via predicates, non-reversible"""
 
     @extend_docstring_from(_ContinuousSubstitutionModel.__init__)
-    def __init__(self, alphabet, predicates=None, scales=None, **kw) -> None:
+    def __init__(self, alphabet, predicates=None, scales=None, **kw: Any) -> None:
         """
         predicates: dict
             a dict of {name:predicate}. See cogent3.evolve.predicate
@@ -814,7 +814,7 @@ class Parametric(_ContinuousSubstitutionModel):
         (self.scale_masks, scale_order) = self._adapt_predicates(scales or [])
         self.check_params_exist()
 
-    def calc_exchangeability_matrix(self, mprobs, *params):
+    def calc_exchangeability_matrix(self, mprobs, *params: Any):
         assert len(params) == len(self.predicate_indices), self.parameter_order
         R = self._instantaneous_mask_f.copy()
         for indices, par in zip(self.predicate_indices, params, strict=False):
@@ -954,14 +954,14 @@ class Parametric(_ContinuousSubstitutionModel):
 
 class Stationary(StationaryQ, Parametric):
     @extend_docstring_from(Parametric.__init__)
-    def __init__(self, *args, **kw) -> None:
+    def __init__(self, *args: Any, **kw: Any) -> None:
         """ """
         Parametric.__init__(self, *args, **kw)
 
 
 class TimeReversible(Stationary):
     @extend_docstring_from(Stationary.__init__)
-    def __init__(self, *args, **kw) -> None:
+    def __init__(self, *args: Any, **kw: Any) -> None:
         """ """
         Stationary.__init__(self, *args, **kw)
         if not self.symmetric:
@@ -986,7 +986,7 @@ class _TimeReversibleNucleotide(TimeReversible):
 class TimeReversibleNucleotide(_TimeReversibleNucleotide):
     """A nucleotide substitution model."""
 
-    def __init__(self, *args, **kw) -> None:
+    def __init__(self, *args: Any, **kw: Any) -> None:
         kw["alphabet"] = kw.get("alphabet", cogent3.get_moltype("dna").alphabet)
         _TimeReversibleNucleotide.__init__(self, *args, **kw)
 
@@ -994,7 +994,7 @@ class TimeReversibleNucleotide(_TimeReversibleNucleotide):
 class TimeReversibleDinucleotide(_TimeReversibleNucleotide):
     """A dinucleotide substitution model."""
 
-    def __init__(self, *args, **kw) -> None:
+    def __init__(self, *args: Any, **kw: Any) -> None:
         if "alphabet" not in kw:
             dna = cogent3.get_moltype("dna")
             kw["alphabet"] = dna.alphabet
@@ -1006,7 +1006,7 @@ class TimeReversibleDinucleotide(_TimeReversibleNucleotide):
 class TimeReversibleTrinucleotide(_TimeReversibleNucleotide):
     """A trinucleotide substitution model."""
 
-    def __init__(self, *args, **kw) -> None:
+    def __init__(self, *args: Any, **kw: Any) -> None:
         kw["alphabet"] = kw.get("alphabet", cogent3.get_moltype("dna").alphabet)
         kw["motif_length"] = 3
         _TimeReversibleNucleotide.__init__(self, *args, **kw)
@@ -1015,7 +1015,7 @@ class TimeReversibleTrinucleotide(_TimeReversibleNucleotide):
 class TimeReversibleProtein(TimeReversible):
     """base protein substitution model."""
 
-    def __init__(self, with_selenocysteine=False, *args, **kw) -> None:
+    def __init__(self, with_selenocysteine=False, *args: Any, **kw: Any) -> None:
         alph = cogent3.get_moltype("protein").alphabet
         if not with_selenocysteine:
             alph = alph.get_subset("U", excluded=True)
@@ -1029,7 +1029,7 @@ def EmpiricalProteinMatrix(
     motif_probs=None,
     optimise_motif_probs=False,
     recode_gaps=True,
-    **kw,
+    **kw: Any,
 ):
     alph = cogent3.get_moltype("protein").alphabet.get_subset("U", excluded=True)
     return Empirical(
@@ -1092,7 +1092,7 @@ class TimeReversibleCodon(_Codon, _TimeReversibleNucleotide):
 
     # TODO deprecate alphabet argument
     @extend_docstring_from(_TimeReversibleNucleotide.__init__)
-    def __init__(self, alphabet=None, gc=None, **kw) -> None:
+    def __init__(self, alphabet=None, gc=None, **kw: Any) -> None:
         self.gc = cogent3.get_code(gc)
         kw["alphabet"] = self.gc.get_alphabet()
         _TimeReversibleNucleotide.__init__(self, **kw)

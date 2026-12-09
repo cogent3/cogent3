@@ -1,4 +1,5 @@
 import warnings
+from typing import Any
 
 import numpy
 
@@ -21,14 +22,14 @@ def make_model(mprob_model, tuple_alphabet, mask):
 
 
 class MotifProbModel:
-    def __init__(self, *whatever, **kw) -> None:
+    def __init__(self, *whatever: Any, **kw: Any) -> None:
         raise NotImplementedError
 
-    def calc_word_probs(self, *monomer_probs):
+    def calc_word_probs(self, *monomer_probs: Any):
         assert len(monomer_probs) == 1
         return monomer_probs[0]
 
-    def calc_word_weight_matrix(self, *monomer_probs):
+    def calc_word_weight_matrix(self, *monomer_probs: Any):
         assert len(monomer_probs) == 1
         return monomer_probs[0]
 
@@ -42,7 +43,7 @@ class MotifProbModel:
             dimension=("motif", tuple(self.get_input_alphabet())),
         )
 
-    def set_param_controller_motif_probs(self, pc, motif_probs, **kw) -> None:
+    def set_param_controller_motif_probs(self, pc, motif_probs, **kw: Any) -> None:
         pc.set_param_rule("mprobs", value=motif_probs, **kw)
 
     def count_motifs(self, alignment, include_ambiguity=False, recode_gaps=True):
@@ -58,7 +59,7 @@ class MotifProbModel:
                 result += count
         return result
 
-    def adapt_motif_probs(self, motif_probs, **kwargs):
+    def adapt_motif_probs(self, motif_probs, **kwargs: Any):
         return adapt_motif_probs(self.get_input_alphabet(), motif_probs)
 
     def make_equal_motif_probs(self):
@@ -235,12 +236,12 @@ class PosnSpecificMonomerProbModel(MonomerProbModel):
         )
         return (monomer_probs, word_probs, mprobs_matrix)
 
-    def set_param_controller_motif_probs(self, pc, motif_probs, **kw) -> None:
+    def set_param_controller_motif_probs(self, pc, motif_probs, **kw: Any) -> None:
         assert len(motif_probs) == self.word_length
         for i, m in enumerate(motif_probs):
             pc.set_param_rule("psmprobs", value=m, position=str(i), **kw)
 
-    def adapt_motif_probs(self, motif_probs, **kwargs):
+    def adapt_motif_probs(self, motif_probs, **kwargs: Any):
         try:
             motif_probs = adapt_motif_probs(self.monomer_alphabet, motif_probs)
         except ValueError:

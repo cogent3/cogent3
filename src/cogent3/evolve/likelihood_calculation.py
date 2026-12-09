@@ -9,6 +9,8 @@ validating accuracy. The calculations can be performed for tree's that have poly
 in addition to binary trees.
 """
 
+from typing import Any
+
 import numpy
 
 from cogent3.evolve.likelihood_tree import LikelihoodTreeEdge
@@ -41,14 +43,14 @@ class PartialLikelihoodProductDefn(_PartialLikelihoodDefn):
     name = "plh"
     recycling = True
 
-    def calc(self, recycled_result, lh_edge, *child_likelihoods):
+    def calc(self, recycled_result, lh_edge, *child_likelihoods: Any):
         if recycled_result is None:
             recycled_result = lh_edge.make_partial_likelihoods_array()
         return lh_edge.sum_input_likelihoodsR(recycled_result, *child_likelihoods)
 
 
 class PartialLikelihoodProductDefnFixedMotif(PartialLikelihoodProductDefn):
-    def calc(self, recycled_result, fixed_motif, lh_edge, *child_likelihoods):
+    def calc(self, recycled_result, fixed_motif, lh_edge, *child_likelihoods: Any):
         if recycled_result is None:
             recycled_result = lh_edge.make_partial_likelihoods_array()
         result = lh_edge.sum_input_likelihoodsR(recycled_result, *child_likelihoods)
@@ -240,11 +242,11 @@ class BinnedLikelihood:
         self.distrib = distrib
         self.root = root
 
-    def __call__(self, *lhs):
+    def __call__(self, *lhs: Any):
         result = self.distrib.get_weighted_sum_lh(lhs)
         return self.root.get_log_sum_across_sites(result)
 
-    def get_posterior_probs(self, *lhs):
+    def get_posterior_probs(self, *lhs: Any):
         # posterior bin probs, not motif probs
         assert len(lhs) == len(self.distrib.bprobs)
         result = numpy.array(
@@ -262,13 +264,13 @@ class SiteHmm:
         self.root = root
         self.distrib = distrib
 
-    def __call__(self, *lhs):
+    def __call__(self, *lhs: Any):
         plhs = self.distrib.get_weighted_sum_lhs(lhs)
         plhs = numpy.ascontiguousarray(numpy.transpose(plhs))
         matrix = self.distrib.transition_matrix
         return self.root.log_dot_reduce(matrix.StationaryProbs, matrix.Matrix, plhs)
 
-    def get_posterior_probs(self, *lhs):
+    def get_posterior_probs(self, *lhs: Any):
         plhs = [
             self.root.get_full_length_likelihoods(lh)
             for lh in self.distrib.get_weighted_sum_lhs(lhs)

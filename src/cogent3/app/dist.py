@@ -2,7 +2,7 @@ import itertools
 from collections.abc import Callable
 from copy import deepcopy
 from itertools import combinations
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy
 from numpy import polyval, triu_indices
@@ -187,7 +187,7 @@ class fast_slow_dist(ComposableApp, cite=cite_cogent3):
         return dists
 
 
-def get_fast_slow_calc(distance, **kwargs):
+def get_fast_slow_calc(distance, **kwargs: Any):
     """returns FastSlow instance for a given distance name"""
     return fast_slow_dist(distance, **kwargs)
 

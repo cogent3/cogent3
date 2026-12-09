@@ -1,4 +1,5 @@
 from math import fsum
+from typing import Any
 
 import scinexus.misc
 from numpy import array, diag, diagonal, dot, eye, isclose, log, sqrt
@@ -75,7 +76,7 @@ def paralinear_continuous_time(P, pi, Q, validate=False):
     return getattr(pl, "real", pl)
 
 
-def jsd(*vectors, validate=False):
+def jsd(*vectors: Any, validate=False):
     """calculate Jensen–Shannon divergence between two or more probability distributions
 
     Parameters
@@ -115,7 +116,7 @@ def jsd(*vectors, validate=False):
 
 
 @scinexus.misc.extend_docstring_from(jsd)
-def jsm(*args, **kwargs):
+def jsm(*args: Any, **kwargs: Any):
     """
     Returns
     -------

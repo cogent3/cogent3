@@ -1,3 +1,5 @@
+from typing import Any
+
 from cogent3.align import indel_model, pairwise
 from cogent3.maths.markov import SiteClassTransitionMatrix
 from cogent3.recalculation.definition import (
@@ -32,10 +34,10 @@ def make_indel_model_defn(with_indel_params=True, kn=True):
 
 
 class FloatWithAttrs(float):
-    def __new__(cls, value, **kw):
+    def __new__(cls, value, **kw: Any):
         return float.__new__(cls, value)
 
-    def __init__(self, value, **kw) -> None:
+    def __init__(self, value, **kw: Any) -> None:
         float.__init__(self)
         for n, v in list(kw.items()):
             setattr(self, n, v)
@@ -117,7 +119,7 @@ class EdgeSumAndAlignDefn(CalculationDefn):
 class EdgeSumAndAlignDefnWithBins(CalculationDefn):
     name = "pair"
 
-    def calc(self, pog1, pog2, length1, length2, switch, bprobs, *bin_data):
+    def calc(self, pog1, pog2, length1, length2, switch, bprobs, *bin_data: Any):
         edge = Edge(pog1, pog2, length1 + length2, bin_data, switch, bprobs)
 
         def _getaln():

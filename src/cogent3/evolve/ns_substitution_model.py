@@ -1,3 +1,5 @@
+from typing import Any
+
 import numpy
 from scinexus.misc import extend_docstring_from
 
@@ -38,7 +40,7 @@ class General(Parametric):
     # k<=N:   apply Kth exchangeability parameter
     # k==N+1: no parameter, should be 1.0 in unscaled Q
 
-    def __init__(self, alphabet, **kw) -> None:
+    def __init__(self, alphabet, **kw: Any) -> None:
         Parametric.__init__(self, alphabet, **kw)
 
         alphabet = self.get_alphabet()  # as may be altered by recode_gaps etc.
@@ -55,7 +57,7 @@ class General(Parametric):
         self.symmetric = False
         self.check_params_exist()
 
-    def calc_exchangeability_matrix(self, mprobs, *params):
+    def calc_exchangeability_matrix(self, mprobs, *params: Any):
         return numpy.array((0.0, *params, 1.0)).take(self.param_pick)
 
 
@@ -64,7 +66,7 @@ class GeneralStationary(Stationary):
     every possible instantaneous substitution, except the last in each column.
     As general as can be while still having stationary motif probabilities"""
 
-    def __init__(self, alphabet, **kw) -> None:
+    def __init__(self, alphabet, **kw: Any) -> None:
         Stationary.__init__(self, alphabet, **kw)
 
         alphabet = self.get_alphabet()  # as may be altered by recode_gaps etc.
@@ -106,7 +108,7 @@ class GeneralStationary(Stationary):
         self.symmetric = False
         self.check_params_exist()
 
-    def calc_exchangeability_matrix(self, mprobs, *params):
+    def calc_exchangeability_matrix(self, mprobs, *params: Any):
         R = numpy.array((0.0, *params, 1.0)).take(self.param_pick)
         for i, j in self.last_in_column:
             assert i > j
@@ -150,7 +152,7 @@ class NonReversibleNucleotide(Parametric):
     """Base non-reversible nucleotide substitution model."""
 
     @extend_docstring_from(Parametric.__init__)
-    def __init__(self, predicates=None, *args, **kw) -> None:
+    def __init__(self, predicates=None, *args: Any, **kw: Any) -> None:
         kw["alphabet"] = kw.get("alphabet", get_moltype("dna").alphabet)
         kw["predicates"] = predicates
         Parametric.__init__(self, *args, **kw)
@@ -160,7 +162,7 @@ class NonReversibleDinucleotide(NonReversibleNucleotide):
     """Base non-reversible dinucleotide substitution model."""
 
     @extend_docstring_from(Parametric.__init__)
-    def __init__(self, predicates=None, *args, **kw) -> None:
+    def __init__(self, predicates=None, *args: Any, **kw: Any) -> None:
         kw["predicates"] = predicates
         kw["motif_length"] = 2
         NonReversibleNucleotide.__init__(self, *args, **kw)
@@ -170,7 +172,7 @@ class NonReversibleTrinucleotide(NonReversibleNucleotide):
     """Base non-reversible trinucleotide substitution model."""
 
     @extend_docstring_from(Parametric.__init__)
-    def __init__(self, predicates=None, *args, **kw) -> None:
+    def __init__(self, predicates=None, *args: Any, **kw: Any) -> None:
         kw["predicates"] = predicates
         kw["motif_length"] = 3
         NonReversibleNucleotide.__init__(self, *args, **kw)
@@ -181,14 +183,14 @@ class NonReversibleCodon(_Codon, NonReversibleNucleotide):
 
     # TODO deprecate alphabet argument
     @extend_docstring_from(Parametric.__init__)
-    def __init__(self, alphabet=None, gc=None, **kw) -> None:
+    def __init__(self, alphabet=None, gc=None, **kw: Any) -> None:
         self.gc = get_code(gc)
         kw["alphabet"] = self.gc.get_alphabet()
         NonReversibleNucleotide.__init__(self, **kw)
 
 
 class StrandSymmetric(NonReversibleNucleotide):
-    def __init__(self, **kw) -> None:
+    def __init__(self, **kw: Any) -> None:
         for argname in ("predicates", "recode_gaps", "model_gaps"):
             kw.pop(argname, None)
         super().__init__(
@@ -202,7 +204,7 @@ class StrandSymmetric(NonReversibleNucleotide):
 class NonReversibleProtein(Parametric):
     """Base non-reversible protein substitution model."""
 
-    def __init__(self, with_selenocysteine=False, *args, **kw) -> None:
+    def __init__(self, with_selenocysteine=False, *args: Any, **kw: Any) -> None:
         alph = get_moltype("protein").alphabet
         if not with_selenocysteine:
             alph = alph.get_subset("U", excluded=True)

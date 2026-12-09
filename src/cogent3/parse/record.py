@@ -3,7 +3,7 @@
 
 import contextlib
 from copy import deepcopy
-from typing import NoReturn
+from typing import Any, NoReturn
 
 from cogent3.util.misc import iterable
 
@@ -56,7 +56,7 @@ class Grouper:
 ByPairs = Grouper(2)
 
 
-def string_and_strip(*items):
+def string_and_strip(*items: Any):
     """Converts items to strings and strips them."""
     return [str(i).strip() for i in items]
 
@@ -135,7 +135,7 @@ class GenericRecord(dict):
 
     Required = {}
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Reads kwargs as properties of self."""
         # perform init on temp dict to preserve interface: will then translate
         # aliased keys when loading into self
@@ -208,7 +208,7 @@ class MappedRecord(GenericRecord):
             return prototype  # immutable type: use directly
         return deepcopy(prototype)
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Reads kwargs as properties of self."""
         # perform init on temp dict to preserve interface: will then translate
         # aliased keys when loading into self
@@ -293,7 +293,7 @@ class MappedRecord(GenericRecord):
         """Returns self[key] or default (and sets self[key]=default)"""
         return super().setdefault(self.unalias(key), default)
 
-    def update(self, *args, **kwargs) -> None:
+    def update(self, *args: Any, **kwargs: Any) -> None:
         """Updates self with items in other"""
         temp = {}
         unalias = self.unalias

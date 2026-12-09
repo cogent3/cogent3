@@ -5,6 +5,7 @@ DOCTYPE Bioseq-set PUBLIC "-//NCBI//NCBI Seqset/EN" "http://www.ncbi.nlm.nih.gov
 
 import io
 import xml.dom.minidom
+from typing import Any
 
 from cogent3.core import location
 from cogent3.core import moltype as c3_moltype
@@ -129,5 +130,5 @@ def GbSeqXmlParser(doc):
         yield name, seq
 
 
-def parse(*args):
+def parse(*args: Any):
     return GbSeqXmlParser(*args).next()[1]

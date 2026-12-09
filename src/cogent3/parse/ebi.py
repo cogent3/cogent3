@@ -1,5 +1,7 @@
 """Provide a parser for SwissProt EBI format files."""
 
+from typing import Any
+
 from cogent3 import make_seq
 from cogent3.parse.record import FieldError, RecordError
 from cogent3.parse.record_finder import (
@@ -204,7 +206,7 @@ def join_split_parser(
     delimiters=";",
     item_modifier=strip,
     same_level=False,
-    **kwargs,
+    **kwargs: Any,
 ):
     """return a nested list from lines, join lines before using NestedSplitter.
 
@@ -231,7 +233,7 @@ def join_split_dict_parser(
     delimiters=None,
     dict_mode=None,
     strict=True,
-    **kwargs,
+    **kwargs: Any,
 ):
     """return a dict from lines, using the splited pairs from
     join_split_parser and pairs_to_dict.

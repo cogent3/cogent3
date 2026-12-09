@@ -64,6 +64,7 @@ Recycling:
 """
 
 from collections import defaultdict
+from typing import Any
 
 import numpy
 
@@ -130,7 +131,7 @@ class CalculationDefn(_NonLeafDefn):
     def make_calc_function(self):
         return self.calc
 
-    def make_cell(self, *args):
+    def make_cell(self, *args: Any):
         calc = self.make_calc_function()
         return EvaluatedCell(
             self.name,
@@ -155,7 +156,7 @@ class CalculationDefn(_NonLeafDefn):
 
 
 class _FuncDefn(CalculationDefn):
-    def __init__(self, calc, *args, **kw) -> None:
+    def __init__(self, calc, *args: Any, **kw: Any) -> None:
         self.calc = calc
         CalculationDefn.__init__(self, *args, **kw)
 
@@ -165,7 +166,7 @@ class _FuncDefn(CalculationDefn):
 class CalcDefn:
     """CalcDefn(function)(arg1, arg2)"""
 
-    def __init__(self, calc, name=None, **kw) -> None:
+    def __init__(self, calc, name=None, **kw: Any) -> None:
         self.calc = calc
 
         if name is None:
@@ -175,7 +176,7 @@ class CalcDefn:
         kw["name"] = name
         self.kw = kw
 
-    def __call__(self, *args):
+    def __call__(self, *args: Any):
         return _FuncDefn(self.calc, *args, **self.kw)
 
 
@@ -254,7 +255,7 @@ class _InputDefn(_LeafDefn):
         dimensions=None,
         lower=None,
         upper=None,
-        **kw,
+        **kw: Any,
     ) -> None:
         _LeafDefn.__init__(self, name=name, dimensions=dimensions, **kw)
         if default is not None:
@@ -448,7 +449,7 @@ class NonScalarDefn(_InputDefn):
         pass
 
 
-def _ratio_to_proportion(*ratios):
+def _ratio_to_proportion(*ratios: Any):
     return numpy.asarray(ratios_to_proportions(1.0, ratios))
 
 
@@ -467,7 +468,7 @@ class PartitionDefn(_InputDefn):
         dimensions=None,
         dimension=None,
         size=None,
-        **kw,
+        **kw: Any,
     ) -> None:
         assert name
         if size is not None:
@@ -570,7 +571,7 @@ class PartitionDefn(_InputDefn):
         return (all_cells, uniq_cells)
 
 
-def NonParamDefn(name, dimensions=None, **kw):
+def NonParamDefn(name, dimensions=None, **kw: Any):
     # Just to get 2nd arg as dimensions
     return NonScalarDefn(name=name, dimensions=dimensions, **kw)
 
@@ -579,7 +580,7 @@ class ConstDefn(NonScalarDefn):
     # This isn't really needed - just use NonParamDefn
     name_required = False
 
-    def __init__(self, value, name=None, **kw) -> None:
+    def __init__(self, value, name=None, **kw: Any) -> None:
         NonScalarDefn.__init__(self, default=value, name=name, **kw)
 
     def check_setting_is_valid(self, setting) -> None:
@@ -647,10 +648,10 @@ class SelectForDimension(_Defn):
 class SwitchDefn(CalculationDefn):
     name = "switch"
 
-    def calc(self, condition, *args):
+    def calc(self, condition, *args: Any):
         return args[condition]
 
-    def get_shortcut_cell(self, condition, *args):
+    def get_shortcut_cell(self, condition, *args: Any):
         if condition.is_constant:
             return self.calc(self, condition.value, *args)
         return None
@@ -671,21 +672,21 @@ class VectorMatrixInnerDefn(CalculationDefn):
 class SumDefn(CalculationDefn):
     name = "sum"
 
-    def calc(self, *args):
+    def calc(self, *args: Any):
         return sum(args)
 
 
 class ProductDefn(CalculationDefn):
     name = "product"
 
-    def calc(self, *args):
+    def calc(self, *args: Any):
         return numpy.prod(args)
 
 
 class CallDefn(CalculationDefn):
     name = "call"
 
-    def calc(self, func, *args):
+    def calc(self, func, *args: Any):
         return func(*args)
 
 

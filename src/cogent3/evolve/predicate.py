@@ -8,6 +8,7 @@ also:
 """
 
 import re
+import typing
 import warnings
 
 import numpy
@@ -107,7 +108,7 @@ class _UnaryPredicate(predicate):
 
 
 class _GenericPredicate(predicate):
-    def __init__(self, *subpredicates) -> None:
+    def __init__(self, *subpredicates: typing.Any) -> None:
         for p in subpredicates:
             assert isinstance(p, predicate), p
         self.subpredicates = subpredicates
@@ -135,7 +136,7 @@ class Not(_UnaryPredicate):
     def interpret(self, model):
         subpred = self.subpredicate.interpret(model)
 
-        def call(*args) -> bool:
+        def call(*args: typing.Any) -> bool:
             return not subpred(*args)
 
         call.__doc__ = repr(self)
@@ -148,7 +149,7 @@ class All(_GenericPredicate):
     def interpret(self, model):
         subpreds = [p.interpret(model) for p in self.subpredicates]
 
-        def call(*args) -> bool:
+        def call(*args: typing.Any) -> bool:
             return all(subpredicate(*args) for subpredicate in subpreds)
 
         call.__doc__ = repr(self)
@@ -161,7 +162,7 @@ class Any(_GenericPredicate):
     def interpret(self, model):
         subpreds = [p.interpret(model) for p in self.subpredicates]
 
-        def call(*args) -> bool:
+        def call(*args: typing.Any) -> bool:
             return any(subpredicate(*args) for subpredicate in subpreds)
 
         call.__doc__ = repr(self)

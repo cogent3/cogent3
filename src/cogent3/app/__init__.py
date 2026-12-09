@@ -6,7 +6,7 @@ import re
 import textwrap
 import warnings
 from importlib.metadata import PackageNotFoundError, metadata
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from scinexus.composable import is_app, is_app_composable
 from scinexus.data_store import set_summary_display
@@ -249,7 +249,7 @@ def _get_app_matching_name(name: str) -> type:
     )
 
 
-def get_app(_app_name: str, *args, **kwargs):
+def get_app(_app_name: str, *args: Any, **kwargs: Any):
     """returns app instance, use app_help() to display arguments
 
     Raises

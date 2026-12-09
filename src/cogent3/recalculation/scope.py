@@ -2,6 +2,7 @@
 
 import warnings
 from contextlib import contextmanager
+from typing import Any
 
 import numpy
 from scipy.stats import chi2
@@ -97,7 +98,7 @@ def nullor(name, f, recycled=False):
     # If None, record as undefined.
     # If undefined, propagate error up.
     # Otherwise, do the calculation.
-    def g(*args):
+    def g(*args: Any):
         undef = [x for x in args if isinstance(x, Undefined)]
         if undef:
             return undef[0]
@@ -203,7 +204,7 @@ class _Defn:
             internal_dims = ()
         return tuple(used) + internal_dims
 
-    def _getPosnForScope(self, *args, **scope):
+    def _getPosnForScope(self, *args: Any, **scope: Any):
         scope = self.interpret_positional_scope_args(*args, **scope)
         posns = set()
         for scope_t in self.interpret_scope(**scope):
@@ -231,15 +232,15 @@ class _Defn:
             value = self.array_template.unwrap(value)
         return value
 
-    def get_current_value_for_scope(self, *args, **scope):
+    def get_current_value_for_scope(self, *args: Any, **scope: Any):
         posn = self._getPosnForScope(*args, **scope)
         return self.wrap_value(self.values[posn])
 
-    def get_current_setting_for_scope(self, *args, **scope):
+    def get_current_setting_for_scope(self, *args: Any, **scope: Any):
         posn = self._getPosnForScope(*args, **scope)
         return self.uniq[posn]
 
-    def interpret_positional_scope_args(self, *args, **scope):
+    def interpret_positional_scope_args(self, *args: Any, **scope: Any):
         # Carefully turn scope args into scope kwargs
         assert len(args) <= len(self.valid_dimensions), args
         for dimension, arg in zip(self.valid_dimensions, args, strict=False):
@@ -247,7 +248,7 @@ class _Defn:
             scope[dimension] = arg
         return scope
 
-    def interpret_scopes(self, independent=None, **kw):
+    def interpret_scopes(self, independent=None, **kw: Any):
         """A list of the scopes defined by the selecting keyword arguments.
 
         Keyword arguments should be of the form dimension=settings,
@@ -301,7 +302,7 @@ class _Defn:
             result[key].add(scope_t)
         return list(result.values())
 
-    def interpret_scope(self, **kw):
+    def interpret_scope(self, **kw: Any):
         """A set of the scope-tuples that match the input dict like
         {dimension:[categories]}"""
         selector = []
@@ -411,7 +412,7 @@ class SelectFromDimension(_Defn):
 
     name = "select"
 
-    def __init__(self, arg, **kw) -> None:
+    def __init__(self, arg, **kw: Any) -> None:
         assert not arg.activated, arg.name
         _Defn.__init__(self)
         self.args = (arg,)
@@ -436,7 +437,7 @@ class SelectFromDimension(_Defn):
 
 
 class _NonLeafDefn(_Defn):
-    def __init__(self, *args, **kw) -> None:
+    def __init__(self, *args: Any, **kw: Any) -> None:
         super().__init__()
         valid_dimensions = []
         for arg in args:
@@ -715,7 +716,7 @@ class ParameterController:
     def get_used_dimensions(self, par_name):
         return self.defn_for[par_name].used_dimensions()
 
-    def get_param_value(self, par_name, *args, **kw):
+    def get_param_value(self, par_name, *args: Any, **kw: Any):
         """The value for 'par_name'.  Additional arguments specify the scope.
         Despite the name intermediate values can also be retrieved this way."""
         callback = self._makeValueCallback(None, None)
@@ -723,7 +724,7 @@ class ParameterController:
         posn = defn._getPosnForScope(*args, **kw)
         return callback(defn, posn)
 
-    def get_param_interval(self, par_name, *args, **kw):
+    def get_param_interval(self, par_name, *args: Any, **kw: Any):
         """Confidence interval for 'par_name' found by adjusting the
         single parameter until the final result falls by 'dropoff', which
         can be specified directly or via 'p' as chi2.isf(p, 1).  Additional
@@ -809,7 +810,7 @@ class ParameterController:
                     self._changed.add(id(c))
         self._changed.clear()
 
-    def assign_all(self, par_name, *args, **kw) -> None:
+    def assign_all(self, par_name, *args: Any, **kw: Any) -> None:
         defn = self.defn_for[par_name]
         if not isinstance(defn, _LeafDefn):
             args = " and ".join([f'"{a.name}"' for a in defn.args])
@@ -818,10 +819,10 @@ class ParameterController:
         defn.assign_all(*args, **kw)
         self.update_intermediate_values([defn])
 
-    def measure_evals_per_second(self, *args, **kw):
+    def measure_evals_per_second(self, *args: Any, **kw: Any):
         return self.make_calculator().measure_evals_per_second(*args, **kw)
 
-    def make_calculator(self, calculatorClass=None, variable=None, **kw):
+    def make_calculator(self, calculatorClass=None, variable=None, **kw: Any):
         cells = []
         input_soup = {}
         for defn in self.defns:
@@ -862,7 +863,7 @@ class ParameterController:
         max_evaluations=None,
         tolerance=1e-6,
         global_tolerance=1e-1,
-        **kw,
+        **kw: Any,
     ):
         """Find input values that optimise this function.
         'local' controls the choice of optimiser, the default being to run

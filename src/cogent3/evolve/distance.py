@@ -190,7 +190,7 @@ class EstimateDistances:
         dist_opt_args=None,
         aln_opt_args=None,
         show_progress: bool | Progress | dict[str, Any] = False,  # type: ignore[type-arg]
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """Start estimating the distances between sequences. Distance estimation
         is done using the Powell local optimiser. This can be changed using the
@@ -272,7 +272,7 @@ class EstimateDistances:
 
         return pairwise_stats
 
-    def get_pairwise_distances(self, summary_function="mean", **kwargs):
+    def get_pairwise_distances(self, summary_function="mean", **kwargs: Any):
         """Return the pairwise distances as a dictionary keyed by (seq1, seq2).
         Convenience interface to get_pairwise_param.
 
@@ -291,7 +291,7 @@ class EstimateDistances:
         )
         return None if not dists else DistanceMatrix(dists)
 
-    def get_param_values(self, param, **kwargs):
+    def get_param_values(self, param, **kwargs: Any):
         """Returns a Numbers object with all estimated values of param.
 
         Parameters
@@ -309,7 +309,7 @@ class EstimateDistances:
         """returns raw estimated parameter dictionary"""
         return self._param_ests.copy()
 
-    def get_table(self, summary_function="mean", **kwargs):
+    def get_table(self, summary_function="mean", **kwargs: Any):
         """returns a Table instance of the distance matrix.
 
         Parameters
@@ -363,7 +363,7 @@ class EstimateDistances:
         filename: str | os.PathLike,
         summary_function: str = "mean",
         format_name: str = "phylip",
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """Save the pairwise distances to a file using phylip format. Other
         formats can be obtained by getting to a Table.
