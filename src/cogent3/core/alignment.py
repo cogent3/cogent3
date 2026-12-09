@@ -5417,6 +5417,7 @@ class Alignment(CollectionBase[Aligned]):
         seqid: str | None = None,
         *,
         with_metadata: bool = True,
+        strict_masking: bool = False,
     ) -> Self:
         """returns an alignment with regions replaced by mask_char
 
@@ -5433,6 +5434,10 @@ class Alignment(CollectionBase[Aligned]):
             name of sequence to mask, defaults to all
         with_metadata
             if False, the result has no metadata
+        strict_masking
+            if True, masking is applied even if the sequence has none of the
+            biotypes, so with shadow=True it is entirely masked. If False,
+            such a sequence is returned unchanged.
         """
         # by doing numpy.array(seq), this method applies the slice_record
         # and modifies the underlying sequence data. We therefore split
@@ -5445,7 +5450,9 @@ class Alignment(CollectionBase[Aligned]):
             gaps[parent_name] = seq.map.array
             if seqid is None or seq.name == seqid:
                 ungapped[parent_name] = numpy.array(
-                    seq.seq.with_masked_annotations(biotypes, mask_char, shadow),
+                    seq.seq.with_masked_annotations(
+                        biotypes, mask_char, shadow, strict_masking=strict_masking
+                    ),
                 )
             else:
                 ungapped[parent_name] = numpy.array(seq.seq)

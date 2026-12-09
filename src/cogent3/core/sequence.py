@@ -1683,6 +1683,8 @@ class Sequence(AnnotatableMixin):
         biotypes: str | Iterable[str],
         mask_char: str | None = None,
         shadow: bool = False,
+        *,
+        strict_masking: bool = False,
     ) -> Self:
         """returns a sequence with annot_types regions replaced by mask_char
         if shadow is False, otherwise all other regions are masked.
@@ -1697,6 +1699,10 @@ class Sequence(AnnotatableMixin):
         shadow
             whether to mask the annotated regions, or everything but
             the annotated regions
+        strict_masking
+            if True, masking is applied even if the sequence has none of the
+            biotypes, so with shadow=True it is entirely masked. If False,
+            such a sequence is returned unchanged.
         """
         if mask_char is None:
             assert self.moltype.ambiguities is not None
@@ -1715,6 +1721,8 @@ class Sequence(AnnotatableMixin):
                 self.get_features(biotype=annot_type, allow_partial=True),
             )
         if not annotations:
+            if shadow and strict_masking:
+                return self._new_annotated(mask_char * len(self))
             return self
 
         region = annotations[0].union(annotations[1:])
