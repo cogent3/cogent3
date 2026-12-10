@@ -1119,7 +1119,7 @@ class CollectionBase(AnnotatableMixin, ABC, Generic[TSequenceOrAligned]):
                 ann_db = type(self.annotation_db)()
                 ann_db.update(
                     annot_db=cast("AnnotationDbABC", self.annotation_db),
-                    seqids=list(selected_name_map),
+                    seqids=list(selected_name_map.values()),
                 )
             else:
                 ann_db = self.annotation_db
