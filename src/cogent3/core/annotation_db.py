@@ -339,7 +339,7 @@ _LOOKUP_ID_COLUMNS: dict[
 
 
 def _remap_lookup_ids(
-    rows: list[sqlite3.Row],
+    rows: PySeq[PySeq[Any]],
     columns: list[str],
     src_cache: LookupTableCache,
     dest_cache: LookupTableCache,
@@ -2349,9 +2349,12 @@ class SqliteAnnotationDbMixin:
                     **kwargs,
                 )
             ]
-            with result.db as cursor:
-                cursor.executemany(sql, records)
-                cursor.commit()
+            with result._lookup_transaction():
+                if self._lookup_cache is not None and result._lookup_cache is not None:
+                    records = _remap_lookup_ids(
+                        records, cols, self._lookup_cache, result._lookup_cache
+                    )
+                result.db.executemany(sql, records)
 
         return result
 
