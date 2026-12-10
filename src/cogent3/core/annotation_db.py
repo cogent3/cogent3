@@ -226,7 +226,9 @@ class LookupTableCache:
         if commit:
             self._db.commit()
         new_id = cursor.lastrowid
-        assert new_id is not None
+        if new_id is None:
+            msg = f"no id returned for new {table} name {name!r}"
+            raise RuntimeError(msg)
         cache[name] = new_id
         reverse[new_id] = name
         return new_id
@@ -3008,7 +3010,6 @@ def _db_from_gff(
         if merged_data:
             db.add_records(merged_data)
 
-    assert db is not None
     db.make_indexes()
     return db
 
