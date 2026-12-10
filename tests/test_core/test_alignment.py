@@ -1686,6 +1686,24 @@ def test_get_seq_copy_annotations(mk_cls, data, renamers, name, by_index):
     close_dbs(got, coll)
 
 
+@pytest.mark.parametrize(
+    "mk_cls", [c3_alignment.make_unaligned_seqs, c3_alignment.make_aligned_seqs]
+)
+def test_get_seq_copy_annotations_not_first_seqid(mk_cls):
+    db = GffAnnotationDb()
+    db.add_feature(seqid="a", biotype="gene", name="ga", spans=[(0, 3)])
+    db.add_feature(seqid="b", biotype="exon", name="eb", spans=[(2, 6)])
+    coll = mk_cls(
+        {"a": "AAACCCGGGAAT", "b": "TTTGGGCCCAAT"}, moltype="dna", annotation_db=db
+    )
+    expect = [(f.biotype, f.name) for f in coll.get_seq("b").get_features()]
+    got = coll.get_seq("b", copy_annotations=True)
+    assert (
+        [(f.biotype, f.name) for f in got.get_features()] == expect == [("exon", "eb")]
+    )
+    close_dbs(got, coll)
+
+
 def _member_view(coll, view):
     if view == "coll_rc":
         return coll.rc().get_seq("a")

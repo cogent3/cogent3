@@ -1139,6 +1139,42 @@ def test_gff_update_db_from_other_db_existing_none_seqid(gff_db, gff_small_db):
     assert gff_db.num_matches() == expect
 
 
+def _record_keys(db, **kwargs):
+    return sorted(
+        (
+            (
+                r["seqid"],
+                r["biotype"],
+                r.get("source"),
+                r["name"],
+                r["start"],
+                r["stop"],
+            )
+            for r in db.get_records_matching(**kwargs)
+        ),
+        key=repr,
+    )
+
+
+@pytest.mark.parametrize("seqids", [None, ["user_seq"]])
+@pytest.mark.parametrize("db_name", ["gff_db", "gb_db"])
+def test_update_keeps_seqid_biotype_source(db_name, seqids, request):
+    # the destination numbers its names in a different order, so its lookup
+    # ids differ from the source's
+    src = request.getfixturevalue(db_name)
+    src.add_feature(seqid="user_seq", biotype="user_bt", name="u1", spans=[(0, 5)])
+    dest = type(src)()
+    dest.add_feature(seqid="user_seq", biotype="user_bt", name="u0", spans=[(2, 4)])
+    dest.add_feature(seqid="decoy", biotype="decoy_bt", name="decoy", spans=[(0, 1)])
+    expect = sorted(
+        _record_keys(src, seqid=seqids[0] if seqids else None) + _record_keys(dest),
+        key=repr,
+    )
+    dest.update(src, seqids=seqids)
+    assert _record_keys(dest) == expect
+    dest.close()
+
+
 def test_relative_position_negative_feature(seq_db):
     orig_feat_span = next(iter(seq_db.get_features(name="Transcript:B0019.1"))).map
 
