@@ -1704,6 +1704,69 @@ def test_get_seq_copy_annotations_not_first_seqid(mk_cls):
     close_dbs(got, coll)
 
 
+def _db_state(db):
+    records = sorted(
+        (r["seqid"], r["biotype"], r["name"]) for r in db.get_records_matching()
+    )
+    names = {
+        table: [tuple(r) for r in db.db.execute(f"SELECT id, name FROM {table}")]
+        for table in ("seqids", "biotypes", "sources")
+    }
+    return records, names
+
+
+@pytest.fixture
+def external_db():
+    # zzz is another species, added first so seqid and biotype ids differ
+    db = GffAnnotationDb()
+    db.add_feature(seqid="zzz", biotype="CDS", name="g_zzz", spans=[(0, 3)])
+    db.add_feature(seqid="a", biotype="gene", name="g_a", spans=[(0, 3)])
+    db.add_feature(seqid="b", biotype="exon", name="g_b", spans=[(2, 6)])
+    yield db
+    db.close()
+
+
+@pytest.mark.parametrize("start_db", [False, True], ids=["no_db", "empty_db"])
+@pytest.mark.parametrize(
+    "renamers",
+    [(), (str.upper,), (str.upper, _add_x)],
+    ids=["none", "upper", "upper_then_x"],
+)
+@pytest.mark.parametrize(
+    "mk_cls", [c3_alignment.make_unaligned_seqs, c3_alignment.make_aligned_seqs]
+)
+def test_copy_annotations_renamed(external_db, mk_cls, renamers, start_db):
+    kwargs = {"annotation_db": GffAnnotationDb()} if start_db else {}
+    coll = mk_cls({"a": "AAACCCGGGT", "b": "TTTGGGCCCA"}, moltype="dna", **kwargs)
+    coll = _apply_renamers(coll, renamers)
+    before = _db_state(external_db)
+    coll.copy_annotations(external_db)
+    name_a, name_b = coll.names
+    got = {n: [f.name for f in coll.get_seq(n).get_features()] for n in coll.names}
+    assert got == {name_a: ["g_a"], name_b: ["g_b"]}
+    assert {r["seqid"] for r in coll.annotation_db.get_records_matching()} == {
+        "a",
+        "b",
+    }
+    assert _db_state(external_db) == before
+    close_dbs(coll)
+
+
+@pytest.mark.parametrize(
+    "mk_cls", [c3_alignment.make_unaligned_seqs, c3_alignment.make_aligned_seqs]
+)
+def test_copy_annotations_renamed_ignores_new_names(mk_cls):
+    # the db's A and B are other sequences, not the renamed a and b
+    db = GffAnnotationDb()
+    db.add_feature(seqid="A", biotype="gene", name="other_A", spans=[(0, 3)])
+    db.add_feature(seqid="B", biotype="gene", name="other_B", spans=[(0, 3)])
+    coll = mk_cls({"a": "AAACCCGGGT", "b": "TTTGGGCCCA"}, moltype="dna")
+    coll = coll.renamed_seqs(str.upper)
+    coll.copy_annotations(db)
+    assert not coll.has_annotation_db()
+    db.close()
+
+
 def _member_view(coll, view):
     if view == "coll_rc":
         return coll.rc().get_seq("a")
