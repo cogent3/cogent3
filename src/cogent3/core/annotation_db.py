@@ -274,6 +274,47 @@ class LookupTableCache:
                 pass
 
 
+_LOOKUP_ID_COLUMNS: dict[
+    str,
+    tuple[
+        Callable[[LookupTableCache, int], str | None],
+        Callable[[LookupTableCache, str], int],
+    ],
+] = {
+    "seqid_id": (LookupTableCache.get_seqid_name, LookupTableCache.get_seqid_id),
+    "biotype_id": (LookupTableCache.get_biotype_name, LookupTableCache.get_biotype_id),
+    "source_id": (LookupTableCache.get_source_name, LookupTableCache.get_source_id),
+}
+
+
+def _remap_lookup_ids(
+    rows: list[sqlite3.Row],
+    columns: list[str],
+    src_cache: LookupTableCache,
+    dest_cache: LookupTableCache,
+) -> list[tuple[Any, ...]]:
+    """return rows with lookup ids from src_cache replaced by dest_cache ids
+
+    Only ids present in rows are added to dest_cache. An id of 0 or None
+    is unchanged. An id with no name in src_cache becomes 0.
+    """
+    id_maps: dict[int, dict[int, int]] = {}
+    for i, column in enumerate(columns):
+        if column not in _LOOKUP_ID_COLUMNS:
+            continue
+        get_name, get_id = _LOOKUP_ID_COLUMNS[column]
+        names = {
+            old: get_name(src_cache, old) for old in {row[i] for row in rows} if old
+        }
+        id_maps[i] = {
+            old: get_id(dest_cache, name) if name else 0 for old, name in names.items()
+        }
+    return [
+        tuple(id_maps[i].get(v, v) if i in id_maps else v for i, v in enumerate(row))
+        for row in rows
+    ]
+
+
 class FeatureDataType(  # When does this have a start and stop key? same with parent_id
     TypedDict
 ):
@@ -2119,9 +2160,12 @@ class SqliteAnnotationDbMixin:
             for tname in table_names
         }
 
+        src_cache, dest_cache = other_db._lookup_cache, self._lookup_cache
         for tname in other_db.table_names:
             sql, vals = _select_records_sql(table_name=tname, conditions=conditions)
-            data = list(other_db._execute_sql(sql, vals))
+            data = other_db._execute_sql(sql, vals).fetchall()
+            if src_cache is not None and dest_cache is not None:
+                data = _remap_lookup_ids(data, col_order[tname], src_cache, dest_cache)
             val_placeholder = ", ".join("?" * len(col_order[tname]))
             sql = f"INSERT INTO {tname} ({', '.join(col_order[tname])}) VALUES ({val_placeholder})"
 
