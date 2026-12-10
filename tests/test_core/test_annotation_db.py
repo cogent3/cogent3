@@ -1684,6 +1684,16 @@ def test_subset_gff3_db_source(gff_db, tmp_dir):
     subset.close()
 
 
+@pytest.mark.parametrize("kwargs", [{}, {"seqid": "user_seq"}, {"biotype": "exon"}])
+@pytest.mark.parametrize("db_name", ["gff_db", "gb_db"])
+def test_subset_keeps_seqid_biotype_source(db_name, kwargs, request):
+    db = request.getfixturevalue(db_name)
+    db.add_feature(seqid="user_seq", biotype="exon", name="u1", spans=[(0, 5)])
+    subset = db.subset(**kwargs)
+    assert _record_keys(subset) == _record_keys(db, **kwargs)
+    subset.close()
+
+
 @pytest.mark.parametrize(
     "new_span",
     [[[22, 24]], [[9, 20]], [[0, 1]], [[9, 20], [29, 45], [59, 70]]],
