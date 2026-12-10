@@ -1435,14 +1435,13 @@ class CollectionBase(AnnotatableMixin, ABC, Generic[TSequenceOrAligned]):
     def copy_annotations(self, seq_db: AnnotationDbABC) -> None:
         """copy annotations into attached annotation db
 
+        Only records whose seqid is the name a sequence is stored under are
+        copied.
+
         Parameters
         ----------
         seq_db
             compatible annotation db
-
-        Notes
-        -----
-        Only copies annotations for records with seqid in self.names
         """
         if not isinstance(seq_db, AnnotationDbABC):
             msg = f"type {type(seq_db)} does not match AnnotationDbABC interface"
@@ -1450,13 +1449,8 @@ class CollectionBase(AnnotatableMixin, ABC, Generic[TSequenceOrAligned]):
                 msg,
             )
 
-        num = 0
-        for seqid in self.names:
-            num += seq_db.num_matches(seqid=seqid)
-            if num > 0:
-                break
-        else:
-            # no matching ID's, nothing to do
+        seqids = list(self._name_map.values())
+        if not any(seq_db.num_matches(seqid=seqid) for seqid in seqids):
             return
 
         if not self.has_annotation_db():
@@ -1467,7 +1461,7 @@ class CollectionBase(AnnotatableMixin, ABC, Generic[TSequenceOrAligned]):
         ):
             # our db contains the tables in other, so we update in place
             self.annotation_db.update(
-                annot_db=cast("AnnotationDbABC", seq_db), seqids=self.names
+                annot_db=cast("AnnotationDbABC", seq_db), seqids=seqids
             )
         else:
             # we use the union method to define a new one
