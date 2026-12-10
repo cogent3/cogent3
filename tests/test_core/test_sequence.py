@@ -3992,6 +3992,30 @@ def test_rebuilt_stepped_slice_drops_annotations():
     assert not got.has_annotation_db()
 
 
+_UNANNOTATED_VIEWS = {
+    "plain": lambda s: s,
+    "rc": lambda s: s.rc(),
+    "stepped": lambda s: s[::2],
+    "no_annotation_db": lambda s: cogent3.make_seq(str(s), name="a", moltype="dna"),
+}
+
+
+@pytest.fixture
+def seq_without_repeat():
+    seq = cogent3.make_seq("AAAACCCCGG", name="a", moltype="dna")
+    seq.add_feature(biotype="gene", name="g", spans=[(2, 5)])
+    return seq
+
+
+@pytest.mark.parametrize("shadow", [True, False])
+@pytest.mark.parametrize("view", list(_UNANNOTATED_VIEWS))
+def test_strict_masking_without_features(seq_without_repeat, view, shadow):
+    seq = _UNANNOTATED_VIEWS[view](seq_without_repeat)
+    got = seq.with_masked_annotations("repeat", shadow=shadow, strict_masking=True)
+    expect = "?" * len(str(seq)) if shadow else str(seq)
+    assert str(got) == expect
+
+
 @pytest.mark.filterwarnings("error::pytest.PytestUnraisableExceptionWarning")
 def test_failed_construction_del_is_silent():
     dna = c3_moltype.get_moltype("dna")

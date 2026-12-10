@@ -8579,3 +8579,22 @@ def test_reversed_dna_alignment_is_reverse_complement():
     assert str(aln.seqs["t"]) == "CAG-T"
     assert str(aln.seqs["t"].seq) == "CAGT"
     assert aln.degap().to_dict() == {"t": "CAGT", "u": "CACGT"}
+
+
+@pytest.mark.parametrize(
+    ("seqid", "expect_with_repeat"),
+    [(None, "????CCCC????????"), ("no_repeat", "AAAACCCCGGGGTTTT")],
+)
+def test_strict_shadow_mask_masks_member_without_features(seqid, expect_with_repeat):
+    aln = c3_alignment.make_aligned_seqs(
+        {"with_repeat": "AAAACCCCGGGGTTTT", "no_repeat": "AAAACCCC--GGTTTT"},
+        moltype="dna",
+    )
+    aln.add_feature(seqid="with_repeat", biotype="repeat", name="r1", spans=[(4, 8)])
+    got = aln.with_masked_annotations(
+        biotypes=["repeat"], shadow=True, seqid=seqid, strict_masking=True
+    )
+    assert got.to_dict() == {
+        "with_repeat": expect_with_repeat,
+        "no_repeat": "????????--??????",
+    }

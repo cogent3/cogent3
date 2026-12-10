@@ -608,6 +608,20 @@ these persist.
 rc.with_masked_annotations("exon", mask_char="?")
 ```
 
+#### Masking everything except annotated regions
+
+Setting `shadow=True` flips the masking. The exon is kept and the rest of `x` is masked. Gaps are never masked.
+
+```{python}
+aln.with_masked_annotations("exon", mask_char="?", shadow=True)
+```
+
+Notice that `y` is unchanged. It has no exon, so by default it is left alone. To mask a sequence that has no exon as well, set `strict_masking=True`. Now every base in `y` is masked.
+
+```{python}
+aln.with_masked_annotations("exon", mask_char="?", shadow=True, strict_masking=True)
+```
+
 ### How to find the "children" of a Feature
 
 To find the "children" of a feature, we can use the `get_children()` method. A "child" refers to a feature that is nested within or contained by another "parent" feature. For example, a child feature could be an exon contained within a gene or a CDS contained within a transcript.
