@@ -1197,7 +1197,7 @@ class CollectionBase(AnnotatableMixin, ABC, Generic[TSequenceOrAligned]):
             db = type(self.annotation_db)()
             db.update(
                 annot_db=cast("AnnotationDbABC", self.annotation_db),
-                seqids=seqname,
+                seqids=seq._require_resolved_seqid(),
             )
             # seq shares the collection's db, replacing it in place would close it
             return seq._copy_view(annotation_db=db)
