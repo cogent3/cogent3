@@ -1541,19 +1541,26 @@ def test_sequence_collection_take_seqs_wrong_name(
 
 
 @pytest.mark.parametrize(
+    "renamers",
+    [(), (str.upper,), (str.upper, _add_x)],
+    ids=["none", "upper", "upper_then_x"],
+)
+@pytest.mark.parametrize(
     "mk_cls",
     [c3_alignment.make_unaligned_seqs, c3_alignment.make_aligned_seqs],
 )
-def test_sequence_collection_take_seqs_copy_annotations(gff_db, mk_cls):
+def test_sequence_collection_take_seqs_copy_annotations(gff_db, mk_cls, renamers):
     data = {"test_seq": "ACGT--", "test_seq2": "CGTTTA"}
     seq_coll = mk_cls(data, moltype="dna", annotation_db=gff_db)
     seq_coll.annotation_db = gff_db
+    seq_coll = _apply_renamers(seq_coll, renamers)
+    seq1_name, seq2_name = seq_coll.names
     # if copy annotations is true, only the annotations for the selected seqs should be copied
-    just_seq2 = seq_coll.take_seqs(names="test_seq2", copy_annotations=True)
+    just_seq2 = seq_coll.take_seqs(names=seq2_name, copy_annotations=True)
     assert len(just_seq2.annotation_db) == 1
 
     # if copy annotations is false, the annotation db should be the same as original
-    just_seq1 = seq_coll.take_seqs(names="test_seq", copy_annotations=False)
+    just_seq1 = seq_coll.take_seqs(names=seq1_name, copy_annotations=False)
     assert just_seq1.annotation_db == gff_db
     close_dbs(just_seq1, just_seq2, seq_coll)
 
