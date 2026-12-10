@@ -1,5 +1,6 @@
 import contextlib
 import io
+import os
 import pathlib
 import sqlite3
 
@@ -1174,6 +1175,83 @@ def test_update_keeps_seqid_biotype_source(db_name, seqids, request):
     dest.update(src, seqids=seqids)
     assert _record_keys(dest) == expect
     dest.close()
+
+
+def _lookup_tables(db):
+    return {
+        table: [tuple(r) for r in db.db.execute(f"SELECT id, name FROM {table}")]
+        for table in ("seqids", "biotypes", "sources")
+    }
+
+
+@pytest.fixture
+def human_db():
+    db = GffAnnotationDb()
+    db.add_feature(seqid="human", biotype="gene", name="h1", spans=[(0, 10)])
+    db.add_feature(
+        seqid="human", biotype="CDS", name="c1", spans=[(2, 8)], parent_id="h1"
+    )
+    yield db
+    db.close()
+
+
+@pytest.mark.parametrize(
+    ("query", "expect"),
+    [
+        (lambda db: db.num_matches(seqid="dog"), 0),
+        (lambda db: db.num_matches(biotype="exon"), 0),
+        (lambda db: db.num_matches(biotype=["gene", "exon"]), 1),
+        (lambda db: list(db.get_features_matching(seqid="dog")), []),
+        (lambda db: db.count_distinct(seqid="dog", biotype=True).shape, (0, 2)),
+        (lambda db: list(db.get_feature_children(name="h1", biotype="exon")), []),
+        (
+            lambda db: [
+                f["name"] for f in db.get_feature_children(name="h1", biotype="CDS")
+            ],
+            ["c1"],
+        ),
+    ],
+    ids=[
+        "num_seqid",
+        "num_biotype",
+        "num_biotype_list",
+        "features_seqid",
+        "count_distinct",
+        "children_unknown_biotype",
+        "children_known_biotype",
+    ],
+)
+def test_query_unknown_name_leaves_lookup_tables(human_db, query, expect):
+    before = _lookup_tables(human_db)
+    assert query(human_db) == expect
+    assert _lookup_tables(human_db) == before
+
+
+def test_update_leaves_source_lookup_tables(human_db):
+    before = _lookup_tables(human_db)
+    dest = GffAnnotationDb()
+    dest.update(human_db, seqids=["human", "dog"])
+    assert _lookup_tables(human_db) == before
+    assert dest.num_matches() == human_db.num_matches()
+    dest.close()
+
+
+def test_add_after_query_for_unknown_name(human_db):
+    human_db.num_matches(seqid="dog")
+    human_db.add_feature(seqid="dog", biotype="gene", name="d1", spans=[(0, 3)])
+    got = [f["seqid"] for f in human_db.get_features_matching(name="d1")]
+    assert got == ["dog"]
+
+
+def test_query_unknown_name_read_only_file(human_db, tmp_path):
+    path = tmp_path / "ro.c3gffdb"
+    human_db.write(path)
+    path.chmod(0o444)
+    if os.access(path, os.W_OK):
+        pytest.skip("file permissions are not enforced, e.g. running as root")
+    db = GffAnnotationDb.from_file(path)
+    assert (db.num_matches(seqid="dog"), db.num_matches(seqid="human")) == (0, 2)
+    db.close()
 
 
 def _stored_seqid(db, name):
