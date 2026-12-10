@@ -1,6 +1,7 @@
 import contextlib
 import io
 import pathlib
+import sqlite3
 
 import numpy
 import pytest
@@ -1173,6 +1174,52 @@ def test_update_keeps_seqid_biotype_source(db_name, seqids, request):
     dest.update(src, seqids=seqids)
     assert _record_keys(dest) == expect
     dest.close()
+
+
+def _stored_seqid(db, name):
+    sql = (
+        "SELECT s.name FROM user u LEFT JOIN seqids s ON u.seqid_id = s.id "
+        "WHERE u.name = ?"
+    )
+    return db.db.execute(sql, (name,)).fetchone()[0]
+
+
+@pytest.mark.parametrize(
+    ("cls", "bad_records", "kwargs", "error"),
+    [
+        (
+            GffAnnotationDb,
+            {
+                "a": {
+                    "seqid": "chrNew",
+                    "biotype": "gene",
+                    "name": "a",
+                    "spans": [(0, 5)],
+                },
+                "b": {"seqid": "chr1", "biotype": "gene", "name": "b", "spans": []},
+            },
+            {},
+            ValueError,
+        ),
+        (GenbankAnnotationDb, [{"type": "gene"}, {}], {"seqid": "chrNew"}, KeyError),
+    ],
+    ids=["gff", "genbank"],
+)
+def test_failed_add_records_keeps_seqids_consistent(cls, bad_records, kwargs, error):
+    # a failed load followed by a rolled back write must not leave the
+    # lookup cache holding ids that are missing from the db
+    db = cls()
+    db.add_feature(seqid="chr1", biotype="gene", name="g0", spans=[(0, 3)])
+    with pytest.raises(error):
+        db.add_records(bad_records, **kwargs)
+    with pytest.raises(sqlite3.ProgrammingError):
+        db.add_feature(
+            seqid="chr1", biotype="gene", name="x", spans=[(0, 3)], attributes=object()
+        )
+    db.add_feature(seqid="chrOther", biotype="gene", name="g2", spans=[(0, 3)])
+    db.add_feature(seqid="chrNew", biotype="gene", name="g1", spans=[(0, 3)])
+    assert (_stored_seqid(db, "g1"), _stored_seqid(db, "g2")) == ("chrNew", "chrOther")
+    db.close()
 
 
 def test_relative_position_negative_feature(seq_db):
