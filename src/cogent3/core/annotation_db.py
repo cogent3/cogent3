@@ -169,6 +169,10 @@ def _set_schema_version(db: sqlite3.Connection, version: int) -> None:
     db.commit()
 
 
+# lookup ids start at 1, so no row ever has this id
+_UNKNOWN_LOOKUP_ID = -1
+
+
 class LookupTableCache:
     """Manages caching of lookup table IDs for seqid, biotype, source normalization."""
 
@@ -180,6 +184,25 @@ class LookupTableCache:
         self._seqid_reverse: dict[int, str] = {}
         self._biotype_reverse: dict[int, str] = {}
         self._source_reverse: dict[int, str] = {}
+
+    def _find_id(
+        self,
+        table: str,
+        name: str,
+        cache: dict[str, int],
+        reverse: dict[int, str],
+    ) -> int:
+        """Return the ID for a name, or _UNKNOWN_LOOKUP_ID if it is absent."""
+        if name in cache:
+            return cache[name]
+
+        cursor = self._db.execute(f"SELECT id FROM {table} WHERE name = ?", (name,))
+        row = cursor.fetchone()
+        if row is None:
+            return _UNKNOWN_LOOKUP_ID
+        cache[name] = row[0]
+        reverse[row[0]] = name
+        return row[0]
 
     def _get_or_create_id(
         self,
@@ -195,15 +218,9 @@ class LookupTableCache:
         With commit=False a new name is left in the open transaction, so the
         caller must commit.
         """
-        if name in cache:
-            return cache[name]
-
-        cursor = self._db.execute(f"SELECT id FROM {table} WHERE name = ?", (name,))
-        row = cursor.fetchone()
-        if row:
-            cache[name] = row[0]
-            reverse[row[0]] = name
-            return row[0]
+        found = self._find_id(table, name, cache, reverse)
+        if found != _UNKNOWN_LOOKUP_ID:
+            return found
 
         cursor = self._db.execute(f"INSERT INTO {table} (name) VALUES (?)", (name,))
         if commit:
@@ -248,6 +265,20 @@ class LookupTableCache:
         return self._get_or_create_id(
             "sources", name, self._source_cache, self._source_reverse, commit=commit
         )
+
+    def find_seqid_id(self, name: str) -> int:
+        """Return the ID for name without adding it, or _UNKNOWN_LOOKUP_ID."""
+        return self._find_id("seqids", name, self._seqid_cache, self._seqid_reverse)
+
+    def find_biotype_id(self, name: str) -> int:
+        """Return the ID for name without adding it, or _UNKNOWN_LOOKUP_ID."""
+        return self._find_id(
+            "biotypes", name, self._biotype_cache, self._biotype_reverse
+        )
+
+    def find_source_id(self, name: str) -> int:
+        """Return the ID for name without adding it, or _UNKNOWN_LOOKUP_ID."""
+        return self._find_id("sources", name, self._source_cache, self._source_reverse)
 
     def get_seqid_name(self, id_val: int) -> str | None:
         return self._get_name_by_id(
@@ -1327,26 +1358,26 @@ class SqliteAnnotationDbMixin:
             seqid = result.pop("seqid")
             if seqid is not None:
                 if isinstance(seqid, str):
-                    result["seqid_id"] = self._lookup_cache.get_seqid_id(seqid)
+                    result["seqid_id"] = self._lookup_cache.find_seqid_id(seqid)
                 else:
                     # Multiple seqids (tuple, list, set)
                     result["seqid_id"] = tuple(
-                        self._lookup_cache.get_seqid_id(s) for s in seqid
+                        self._lookup_cache.find_seqid_id(s) for s in seqid
                     )
         if "biotype" in result:
             biotype = result.pop("biotype")
             if biotype is not None:
                 if isinstance(biotype, str):
-                    result["biotype_id"] = self._lookup_cache.get_biotype_id(biotype)
+                    result["biotype_id"] = self._lookup_cache.find_biotype_id(biotype)
                 else:
                     # Multiple biotypes (tuple, list, set)
                     result["biotype_id"] = tuple(
-                        self._lookup_cache.get_biotype_id(b) for b in biotype
+                        self._lookup_cache.find_biotype_id(b) for b in biotype
                     )
         if "source" in result:
             source = result.pop("source")
             if source is not None:
-                result["source_id"] = self._lookup_cache.get_source_id(source)
+                result["source_id"] = self._lookup_cache.find_source_id(source)
         return result
 
     def _get_feature_rowid(
@@ -1357,7 +1388,7 @@ class SqliteAnnotationDbMixin:
     ) -> int | None:
         """Get rowid for a feature by name (and optionally biotype)."""
         if biotype and self._lookup_cache is not None:
-            biotype_id = self._lookup_cache.get_biotype_id(biotype)
+            biotype_id = self._lookup_cache.find_biotype_id(biotype)
             sql = f"SELECT rowid FROM {table_name} WHERE name = ? AND biotype_id = ?"
             cursor = self._execute_sql(sql, (name, biotype_id))
         else:
@@ -1567,7 +1598,7 @@ class SqliteAnnotationDbMixin:
         vals: list[Any] = [parent_rowid, table_name]
 
         if biotype is not None and self._lookup_cache is not None:
-            biotype_id = self._lookup_cache.get_biotype_id(biotype)
+            biotype_id = self._lookup_cache.find_biotype_id(biotype)
             sql += " AND f.biotype_id = ?"
             vals.append(biotype_id)
 
