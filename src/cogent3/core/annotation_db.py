@@ -1295,17 +1295,6 @@ class SqliteAnnotationDbMixin:
             _resolve_and_insert_hierarchy_edges(self.db, table_name, entries)
         self.db.commit()
 
-    def _get_lookup_ids(
-        self, seqid: str | None, biotype: str | None, source: str | None = None
-    ) -> tuple[int, int, int]:
-        """Get lookup table IDs for seqid, biotype, and source."""
-        if self._lookup_cache is None:
-            return 0, 0, 0
-        seqid_id = self._lookup_cache.get_seqid_id(seqid) if seqid else 0
-        biotype_id = self._lookup_cache.get_biotype_id(biotype) if biotype else 0
-        source_id = self._lookup_cache.get_source_id(source) if source else 0
-        return seqid_id, biotype_id, source_id
-
     def _translate_record_to_ids(self, record: dict[str, Any]) -> dict[str, Any]:
         """Convert seqid/biotype/source strings to IDs for insertion."""
         if self._lookup_cache is None:
