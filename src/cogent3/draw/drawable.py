@@ -182,6 +182,11 @@ class Drawable:
     def add_trace(self, trace: UnionDict | dict[str, Any]) -> None:
         self.traces.append(UnionDict(trace))
 
+    def add_annotation(self, annotation: UnionDict | dict[str, Any]) -> None:
+        """Add a Plotly annotation to this figure's layout."""
+        annotations = self.layout.get("annotations") or ()
+        self.layout["annotations"] = [*annotations, UnionDict(annotation)]
+
     def bound_to(self, obj: T) -> T:
         """returns obj with self bound to it"""
         return bind_drawable(obj, self)
@@ -295,6 +300,7 @@ class AnnotatedDrawable(Drawable):
         self.yrange = yrange
         self.xrange = xrange
         self._overlaying = False
+        self._core_annotations = ()
 
         core.title = title or core.title
         self.core = core
@@ -310,7 +316,9 @@ class AnnotatedDrawable(Drawable):
             pass
 
         traces = f.data
-        self.layout |= dict(f.layout)
+        core_layout = dict(f.layout)
+        self._core_annotations = core_layout.pop("annotations", None) or ()
+        self.layout |= core_layout
         for trace in traces:
             trace.xaxis = xaxis
             if self._overlaying and "yaxis" in trace:
@@ -562,7 +570,12 @@ class AnnotatedDrawable(Drawable):
         else:
             func = self._build_fig
 
-        return func()
+        figure = func()
+        annotations = self.layout.get("annotations") or ()
+        if self._core_annotations or annotations:
+            figure.layout = UnionDict(figure.layout)
+            figure.layout["annotations"] = [*self._core_annotations, *annotations]
+        return figure
 
     def remove_track(self, left_track=False, bottom_track=False) -> None:
         """
