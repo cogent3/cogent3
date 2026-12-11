@@ -1694,6 +1694,127 @@ def test_subset_keeps_seqid_biotype_source(db_name, kwargs, request):
     subset.close()
 
 
+def _write_gff(path, rows):
+    path.write_text("".join("\t".join(row) + "\n" for row in rows))
+    return path
+
+
+def _gff_row(seqid, biotype, attrs):
+    return (seqid, ".", biotype, "1", "50", ".", "+", ".", attrs)
+
+
+@pytest.fixture
+def linked_db(tmp_path):
+    # rows are ordered so that no copy keeps a row's number: s1 rows sit
+    # between g2 and t2, and a user row on s1 comes before ug and ut
+    path = _write_gff(
+        tmp_path / "linked.gff",
+        [
+            _gff_row("s2", "gene", "ID=g2"),
+            _gff_row("s1", "gene", "ID=g1"),
+            _gff_row("s1", "mRNA", "ID=t1;Parent=g1"),
+            _gff_row("s2", "mRNA", "ID=t2;Parent=g2"),
+        ],
+    )
+    db = load_annotations(path=path)
+    db.add_feature(seqid="s1", biotype="gene", name="u1", spans=[(0, 9)])
+    db.add_feature(seqid="s2", biotype="gene", name="ug", spans=[(0, 9)])
+    db.add_feature(
+        seqid="s2", biotype="mRNA", name="ut", spans=[(0, 9)], parent_id="ug"
+    )
+    yield db
+    db.close()
+
+
+def _links(db):
+    # read links straight from the table, so a link to the wrong row shows up
+    db._flush_pending_hierarchy()
+    sql = (
+        "SELECT s.name, p.name, c.name FROM feature_hierarchy h "
+        "JOIN {table} p ON p.rowid = h.parent_id "
+        "JOIN {table} c ON c.rowid = h.child_id "
+        "JOIN seqids s ON s.id = p.seqid_id WHERE h.table_name = ?"
+    )
+    links = sorted(
+        tuple(row)
+        for table in db.table_names
+        for row in db.db.execute(sql.format(table=table), (table,))
+    )
+    num_stored = db.db.execute("SELECT COUNT(*) FROM feature_hierarchy").fetchone()[0]
+    return links, num_stored
+
+
+def _copy_by_update(src, seqids, tmp_path):
+    # the destination already has rows, including its own g2, so copied rows
+    # get new numbers and a copied name can match an existing feature
+    path = _write_gff(
+        tmp_path / "dest.gff",
+        [
+            _gff_row("d1", "gene", "ID=dg"),
+            _gff_row("d1", "mRNA", "ID=dt;Parent=dg"),
+            _gff_row("d1", "gene", "ID=g2"),
+        ],
+    )
+    dest = load_annotations(path=path)
+    dest.add_feature(seqid="d1", biotype="gene", name="du", spans=[(0, 9)])
+    dest.update(src, seqids=seqids)
+    return dest
+
+
+def _copy_by_subset(src, seqids, tmp_path):
+    return src.subset(seqid=seqids)
+
+
+@pytest.mark.parametrize(
+    ("copy", "dest_links"),
+    [(_copy_by_update, [("d1", "dg", "dt")]), (_copy_by_subset, [])],
+    ids=["update", "subset"],
+)
+@pytest.mark.parametrize(
+    ("seqids", "copied_links"),
+    [
+        (None, [("s1", "g1", "t1"), ("s2", "g2", "t2"), ("s2", "ug", "ut")]),
+        ("s2", [("s2", "g2", "t2"), ("s2", "ug", "ut")]),
+    ],
+    ids=["all", "s2"],
+)
+def test_copy_keeps_parent_child_links(
+    linked_db, tmp_path, copy, dest_links, seqids, copied_links
+):
+    got = copy(linked_db, seqids, tmp_path)
+    expect = sorted(dest_links + copied_links)
+    assert _links(got) == (expect, len(expect))
+    got.close()
+
+
+def test_update_keeps_destination_waiting_links(linked_db):
+    # add_records leaves dt's link to its parent g2 waiting, to be resolved
+    # by name later, and the copy brings in another g2
+    dest = GffAnnotationDb()
+    dest.add_records(
+        {
+            "g2": {"seqid": "d1", "biotype": "gene", "name": "g2", "spans": [(0, 9)]},
+            "dt": {
+                "seqid": "d1",
+                "biotype": "mRNA",
+                "name": "dt",
+                "spans": [(0, 9)],
+                "parent_id": "g2",
+            },
+        }
+    )
+    dest.update(linked_db, seqids="s2")
+    expect = [("d1", "g2", "dt"), ("s2", "g2", "t2"), ("s2", "ug", "ut")]
+    assert _links(dest) == (expect, len(expect))
+    dest.close()
+
+
+def test_subset_without_parents_has_no_links(linked_db):
+    subset = linked_db.subset(biotype="mRNA")
+    assert _links(subset) == ([], 0)
+    subset.close()
+
+
 @pytest.mark.parametrize(
     "new_span",
     [[[22, 24]], [[9, 20]], [[0, 1]], [[9, 20], [29, 45], [59, 70]]],
