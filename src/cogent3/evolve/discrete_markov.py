@@ -1,3 +1,5 @@
+from typing import Any
+
 import numpy
 
 from cogent3.recalculation.definition import (
@@ -8,7 +10,7 @@ from cogent3.recalculation.definition import (
 )
 
 
-def _make_array(*x):
+def _make_array(*x: Any):
     return numpy.array(x)
 
 
@@ -26,7 +28,7 @@ class PsubMatrixDefn(PartitionDefn):
         dimensions=None,
         dimension=None,
         size=None,
-        **kw,
+        **kw: Any,
     ) -> None:
         PartitionDefn.__init__(self, default, name, dimensions, dimension, size, **kw)
 

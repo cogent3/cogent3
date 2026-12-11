@@ -1,5 +1,5 @@
 import contextlib
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any, Union
 
@@ -373,7 +373,7 @@ class model(ComposableApp, cite=cite_cogent3):
         identifier: str | None = None,
         initialise: Callable | None = None,
         construct: bool = True,
-        **opt_args,
+        **opt_args: Any,
     ):
         if construct:
             self._configure_lf(aln=aln, identifier=identifier, initialise=initialise)
@@ -400,7 +400,7 @@ class model(ComposableApp, cite=cite_cogent3):
         aln: AlignedSeqsType,
         initialise: Callable | None = None,
         construct: bool = True,
-        **opt_args,
+        **opt_args: Any,
     ) -> SerialisableType | ModelResultType:
         """
         Parameters
@@ -486,7 +486,7 @@ class _InitFrom:
             nested = nested.lf
         self.nested = nested
 
-    def __call__(self, other, *args, **kwargs):
+    def __call__(self, other, *args: Any, **kwargs: Any):
         with contextlib.suppress(Exception):
             other.initialise_from_nested(self.nested)
         return other
@@ -498,7 +498,7 @@ class _ModelCollectionBase:
     def __init__(
         self,
         null: model,
-        *alternates: Iterable[model],
+        *alternates: model,
         sequential: bool = True,
         init_alt: Callable | None = None,
     ) -> None:
@@ -1016,7 +1016,7 @@ class natsel_zhang(ComposableApp, cite=cite_cogent3):
 
     T = Union[SerialisableType, HypothesisResultType]
 
-    def main(self, aln: AlignedSeqsType, *args, **kwargs) -> T:
+    def main(self, aln: AlignedSeqsType, *args: Any, **kwargs: Any) -> T:
         null_result = self.null(aln)
         if not null_result:
             return null_result
@@ -1173,7 +1173,7 @@ class natsel_sitehet(ComposableApp, cite=cite_cogent3):
 
     T = Union[SerialisableType, HypothesisResultType]
 
-    def main(self, aln: AlignedSeqsType, *args, **kwargs) -> T:
+    def main(self, aln: AlignedSeqsType, *args: Any, **kwargs: Any) -> T:
         null_result = self.null(aln)
         if not null_result:
             return null_result

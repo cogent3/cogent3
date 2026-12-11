@@ -2,6 +2,8 @@
 intermediate rate matrix Q.
 """
 
+from typing import Any
+
 import numpy
 from numpy.testing import assert_allclose
 
@@ -57,7 +59,7 @@ class PredefinedNucleotide(TimeReversibleNucleotide):
         assert_allclose(P1, P2)
 
 
-def _solved_nucleotide(predicates, rate_matrix_required=True, **kw):
+def _solved_nucleotide(predicates, rate_matrix_required=True, **kw: Any):
     if _solved_models is not None and not rate_matrix_required:
         klass = PredefinedNucleotide
     else:

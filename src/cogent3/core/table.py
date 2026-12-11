@@ -505,7 +505,7 @@ class Table:
         | None = None,
         format_name: str = "simple",
         missing_data: str = "",
-        **kwargs,
+        **kwargs: typing.Any,
     ) -> None:
         """
 
@@ -1015,7 +1015,7 @@ class Table:
     def array(self):
         return self.columns.array
 
-    def cross_join(self, other, col_prefix="right_", **kwargs):
+    def cross_join(self, other, col_prefix="right_", **kwargs: typing.Any):
         """cross join, or full outer join, of self with other
 
         Parameters
@@ -1061,7 +1061,7 @@ class Table:
         columns_other=None,
         use_index=True,
         col_prefix="right_",
-        **kwargs,
+        **kwargs: typing.Any,
     ):
         """inner join of self with other
 
@@ -1164,7 +1164,7 @@ class Table:
         columns_other=None,
         inner_join=True,
         col_prefix="right_",
-        **kwargs,
+        **kwargs: typing.Any,
     ):
         """returns a new table containing the join of this table and
         other. See docstring for inner_join, or cross_join
@@ -1200,7 +1200,7 @@ class Table:
             ],
         )
 
-    def filtered(self, callback, columns=None, **kwargs):
+    def filtered(self, callback, columns=None, **kwargs: typing.Any):
         """Returns a table with rows satisfying the provided callback function.
 
         Parameters
@@ -1234,7 +1234,7 @@ class Table:
             result.columns[c] = self.columns[c][indices]
         return result
 
-    def filtered_by_column(self, callback, **kwargs):
+    def filtered_by_column(self, callback, **kwargs: typing.Any):
         """Returns a table with columns identified by callback
 
         Parameters
@@ -1251,7 +1251,7 @@ class Table:
             result.columns[c] = self.columns[c]
         return result
 
-    def count(self, callback, columns=None, **kwargs):
+    def count(self, callback, columns=None, **kwargs: typing.Any):
         """Returns number of rows for which the provided callback
         function returns True when passed row data from columns. Row data
         is a 1D list if more than one column, raw row[col] value otherwise.
@@ -1331,7 +1331,7 @@ class Table:
         result = set(data)
         return {d[0] if len(d) == 1 else d for d in result}
 
-    def appended(self, new_column, *tables, **kwargs):
+    def appended(self, new_column, *tables: typing.Any, **kwargs: typing.Any):
         """Concatenates an arbitrary number of tables together
 
         Parameters
@@ -1417,7 +1417,7 @@ class Table:
         callback: typing.Callable[[numpy.ndarray], typing.Iterable] | str,
         columns: str | tuple[str, ...] | None = None,
         dtype: numpy.dtype | None = None,
-        **kwargs,
+        **kwargs: typing.Any,
     ) -> Self:
         """Returns new table with an additional column, computed using callback.
 
@@ -1466,7 +1466,7 @@ class Table:
         return result
 
     # TODO deprecate this method
-    def with_new_header(self, old, new, **kwargs):
+    def with_new_header(self, old, new, **kwargs: typing.Any):
         """returns a new Table with old header labels replaced by new
 
         Parameters
@@ -1557,7 +1557,7 @@ class Table:
 
         return self.sum_rows(indices=indices, strict=strict)
 
-    def normalized(self, by_row=True, denominator_func=None, **kwargs):
+    def normalized(self, by_row=True, denominator_func=None, **kwargs: typing.Any):
         """returns a table with elements expressed as a fraction according
         to the results from func
 
@@ -1877,7 +1877,7 @@ class Table:
         concat_title_legend: bool = True,
         with_title: bool | None = None,
         with_legend: bool | None = None,
-        **kwargs,
+        **kwargs: typing.Any,
     ) -> str:
         """Return the table as a formatted string.
 
@@ -2207,7 +2207,7 @@ class Table:
 
         return df
 
-    def to_plotly(self, width=500, font_size=12, layout=None, **kwargs):
+    def to_plotly(self, width=500, font_size=12, layout=None, **kwargs: typing.Any):
         """returns a Plotly Table"""
         from cogent3.draw.drawable import Drawable
 
@@ -2299,7 +2299,7 @@ class Table:
         data = DictArrayTemplate(row_cats, columns).wrap(matrix)
         return CategoryCounts(data)
 
-    def transposed(self, new_column_name, select_as_header=None, **kwargs):
+    def transposed(self, new_column_name, select_as_header=None, **kwargs: typing.Any):
         """returns the transposed table.
 
         Parameters
@@ -2356,7 +2356,7 @@ class Table:
         compress: bool | None = None,
         with_title: bool = True,
         with_legend: bool = True,
-        **kwargs,
+        **kwargs: typing.Any,
     ) -> None:
         """Write table to filename in the specified format.
 
@@ -2698,7 +2698,7 @@ def make_table(
     column_templates: dict | None = None,
     data_frame: typing.Optional["DataFrame"] = None,
     format_name: str = "simple",
-    **kwargs,
+    **kwargs: typing.Any,
 ) -> Table:
     """make a Table instance
 
@@ -2785,7 +2785,7 @@ def load_table(
     limit: int | None = None,
     format_name: str = "simple",
     skip_inconsistent: bool = False,
-    **kwargs,
+    **kwargs: typing.Any,
 ) -> Table:
     """return a Table instance from a file containing tabular data.
 

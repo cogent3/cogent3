@@ -1,5 +1,7 @@
 """Provides standard statistical tests. Tests produce statistic and P-value."""
 
+from typing import Any
+
 import numpy.typing as npt
 from numpy import (
     array,
@@ -286,7 +288,7 @@ def probability_points(n) -> npt.NDArray:
     return array([(i - adj) / denom for i in range(1, n + 1)])
 
 
-def theoretical_quantiles(n, dist, **kwargs) -> npt.NDArray:
+def theoretical_quantiles(n, dist, **kwargs: Any) -> npt.NDArray:
     """returns theoretical quantiles from dist
 
     Parameters

@@ -6,6 +6,8 @@ The script is intended to be used with the following input:
 http://greengenes.lbl.gov/Download/Sequence_Data/Greengenes_format/greengenes16SrRNAgenes.txt.gz
 """
 
+from typing import Any
+
 from cogent3.parse.record import DelimitedSplitter, GenericRecord
 from cogent3.parse.record_finder import DelimitedRecordFinder
 
@@ -68,7 +70,7 @@ def specific_ids(x, y):
     return x in y
 
 
-def SpecificGreengenesParser(lines, fields, ids=None, **kwargs):
+def SpecificGreengenesParser(lines, fields, ids=None, **kwargs: Any):
     """Yield specific fields from successive Greengenes records
 
     If ids are specified, only the records for the set of ids passed in will

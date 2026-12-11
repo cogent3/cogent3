@@ -147,7 +147,7 @@ class PamlWriter(SequenceWriterBase):
         return {"paml"}
 
 
-def save_to_filename(alignment, filename, format, **kw) -> None:
+def save_to_filename(alignment, filename, format, **kw: typing.Any) -> None:
     """Arguments:
     - alignment: to be written
     - filename: name of the sequence alignment file
@@ -168,7 +168,7 @@ def save_to_filename(alignment, filename, format, **kw) -> None:
             raise
 
 
-def write_alignment_to_file(f, alignment, format, **kw) -> None:
+def write_alignment_to_file(f, alignment, format, **kw: typing.Any) -> None:
     format = format.lower()
     if format not in FORMATTERS:
         msg = f"Unsupported file format {format}"

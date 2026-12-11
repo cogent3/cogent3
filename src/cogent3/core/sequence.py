@@ -571,7 +571,7 @@ class Sequence(AnnotatableMixin):
         self,
         k: int = 1,
         use_hook: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> NumpyIntArrayType:
         """return array of counts of all possible kmers of length k
 

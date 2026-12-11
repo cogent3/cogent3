@@ -5,6 +5,7 @@ parameters involved in a maximum-likelihood based tree analysis.
 
 import contextlib
 import pickle
+from typing import Any
 
 import numpy
 from scinexus.deserialise import deserialise_object, register_deserialiser
@@ -58,7 +59,7 @@ class _LikelihoodParameterController(_LF):
         optimise_motif_probs=False,
         motif_probs_from_align=False,
         default_length=1.0,
-        **kw,
+        **kw: Any,
     ) -> None:
         # cache of arguments used to construct
         d = locals()
@@ -143,7 +144,7 @@ class _LikelihoodParameterController(_LF):
         auto=False,
         warn=False,
         pseudocount=None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         counts = self.model.count_motifs(align, include_ambiguity=include_ambiguity)
         if is_constant is None:
@@ -171,7 +172,7 @@ class _LikelihoodParameterController(_LF):
         is_independent=None,
         auto=False,
         warn=False,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         motif_probs = self.model.adapt_motif_probs(motif_probs, warn=warn)
         motif_probs = adjusted_gt_minprob(motif_probs, minprob=1e-6)
@@ -193,7 +194,7 @@ class _LikelihoodParameterController(_LF):
         assert expm in ["pade", "either", "eigen", "checked"], expm
         self.set_param_rule("expm", is_constant=True, value=expm)
 
-    def make_calculator(self, **kw):
+    def make_calculator(self, **kw: Any):
         return super().make_calculator(**kw)
 
     def _process_scope_info(
@@ -355,7 +356,7 @@ class _LikelihoodParameterController(_LF):
         init=None,
         upper=None,
         warn=False,
-        **scope_info,
+        **scope_info: Any,
     ) -> None:
         """Define a model constraint for par_name. Parameters can be set
         constant or split according to tree/bin scopes.

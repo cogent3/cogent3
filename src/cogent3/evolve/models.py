@@ -9,6 +9,7 @@ gap recoding that will convert gaps to Ns, and model gaps set to False."""
 # wishing to construct their own models
 import contextlib
 from itertools import permutations
+from typing import Any
 
 # The models are constructed in a strait forward manner with no attempt to condense
 import numpy
@@ -88,7 +89,7 @@ _general_preds = _make_gn_preds()
 
 
 @register_model("nucleotide")
-def BH(optimise_motif_probs=True, **kw):
+def BH(optimise_motif_probs=True, **kw: Any):
     """Barry and Hartigan Discrete Time substitution model
 
     Barry and Hartigan 1987. Biometrics 43: 261–76.
@@ -102,7 +103,7 @@ def BH(optimise_motif_probs=True, **kw):
 
 
 @register_model("nucleotide")
-def DT(optimise_motif_probs=True, motif_length=1, **kw):
+def DT(optimise_motif_probs=True, motif_length=1, **kw: Any):
     """
     Discrete Time substitution model (non-stationary, non-reversible).
     motif_length=2 makes this a dinucleotide model, motif_length=3 a
@@ -116,7 +117,7 @@ def DT(optimise_motif_probs=True, motif_length=1, **kw):
 
 
 @register_model("nucleotide")
-def GN(optimise_motif_probs=True, **kw):
+def GN(optimise_motif_probs=True, **kw: Any):
     """General Markov Nucleotide (non-stationary, non-reversible).
 
     Kaehler, Yap, Zhang, Huttley, 2015, Sys Biol 64 (2): 281–93"""
@@ -132,7 +133,7 @@ def GN(optimise_motif_probs=True, **kw):
 
 
 @register_model("nucleotide")
-def ssGN(optimise_motif_probs=True, **kw):
+def ssGN(optimise_motif_probs=True, **kw: Any):
     """strand-symmetric general Markov nucleotide (non-stationary, non-reversible).
 
     Kaehler, 2017, Journal of Theoretical Biology 420: 144–51"""
@@ -145,7 +146,7 @@ def ssGN(optimise_motif_probs=True, **kw):
 
 
 @register_model("nucleotide")
-def K80(**kw):
+def K80(**kw: Any):
     """Kimura 1980"""
     required = {"name": "K80", "equal_motif_probs": True, "optimise_motif_probs": False}
     kw["recode_gaps"] = kw.get("recode_gaps", True)
@@ -156,7 +157,7 @@ def K80(**kw):
 
 
 @register_model("nucleotide")
-def JC69(**kw):
+def JC69(**kw: Any):
     """Jukes and Cantor's 1969 model"""
     required = {
         "name": "JC69",
@@ -171,7 +172,7 @@ def JC69(**kw):
 
 
 @register_model("nucleotide")
-def GTR(**kw):
+def GTR(**kw: Any):
     """General Time Reversible nucleotide substitution model."""
     required = {
         "name": "GTR",
@@ -186,7 +187,7 @@ def GTR(**kw):
 
 
 @register_model("nucleotide")
-def TN93(**kw):
+def TN93(**kw: Any):
     """Tamura and Nei 1993 model"""
     kw["recode_gaps"] = kw.get("recode_gaps", True)
     kw["name"] = "TN93"
@@ -194,7 +195,7 @@ def TN93(**kw):
 
 
 @register_model("nucleotide")
-def HKY85(**kw):
+def HKY85(**kw: Any):
     """Hasegawa, Kishino and Yano 1985 model"""
     kw["recode_gaps"] = kw.get("recode_gaps", True)
     # this function called by others, so we don't overwrite name if it exists
@@ -203,7 +204,7 @@ def HKY85(**kw):
 
 
 @register_model("nucleotide")
-def F81(**kw):
+def F81(**kw: Any):
     """Felsenstein's 1981 model"""
     kw["recode_gaps"] = kw.get("recode_gaps", True)
     # this function called by others, so we don't overwrite name if it exists
@@ -213,7 +214,7 @@ def F81(**kw):
 
 # Codon Models
 @register_model("codon")
-def CNFGTR(**kw):
+def CNFGTR(**kw: Any):
     """Conditional nucleotide frequency codon substitution model, GTR variant
     (with params analagous to the nucleotide GTR model).
 
@@ -231,7 +232,7 @@ def CNFGTR(**kw):
 
 
 @register_model("codon")
-def CNFHKY(**kw):
+def CNFHKY(**kw: Any):
     """Conditional nucleotide frequency codon substitution model, HKY variant
     (with kappa, the ratio of transitions to transversions)
 
@@ -249,7 +250,7 @@ def CNFHKY(**kw):
 
 
 @register_model("codon")
-def MG94HKY(**kw):
+def MG94HKY(**kw: Any):
     """Muse and Gaut 1994 codon substitution model, HKY variant (with kappa,
     the ratio of transitions to transversions)
 
@@ -267,7 +268,7 @@ def MG94HKY(**kw):
 
 
 @register_model("codon")
-def MG94GTR(**kw):
+def MG94GTR(**kw: Any):
     """Muse and Gaut 1994 codon substitution model, GTR variant (with params
     analagous to the nucleotide GTR model)
 
@@ -285,7 +286,7 @@ def MG94GTR(**kw):
 
 
 @register_model("codon")
-def GY94(**kw):
+def GY94(**kw: Any):
     """Goldman and Yang 1994 codon substitution model.
 
     N Goldman and Z Yang, 1994, Mol Biol Evol, 11(5):725-36."""
@@ -297,7 +298,7 @@ def GY94(**kw):
 
 
 @register_model("codon")
-def Y98(**kw):
+def Y98(**kw: Any):
     """Yang's 1998 substitution model, a derivative of the GY94.
 
     Z Yang, 1998, Mol Biol Evol, 15(5):568-73"""
@@ -315,7 +316,7 @@ def Y98(**kw):
 
 
 @register_model("codon")
-def H04G(**kw):
+def H04G(**kw: Any):
     """Huttley 2004 CpG substitution model. Includes a term for substitutions
     to or from CpG's.
 
@@ -333,7 +334,7 @@ def H04G(**kw):
 
 
 @register_model("codon")
-def H04GK(**kw):
+def H04GK(**kw: Any):
     """Huttley 2004 CpG substitution model. Includes a term for transition
     substitutions to or from CpG's.
 
@@ -351,7 +352,7 @@ def H04GK(**kw):
 
 
 @register_model("codon")
-def H04GGK(**kw):
+def H04GGK(**kw: Any):
     """Huttley 2004 CpG substitution model. Includes a general term for
     substitutions to or from CpG's and an adjustment for CpG transitions.
 
@@ -369,7 +370,7 @@ def H04GGK(**kw):
 
 
 @register_model("codon")
-def GNC(optimise_motif_probs=True, **kw):
+def GNC(optimise_motif_probs=True, **kw: Any):
     """General Nucleotide Codon, a non-reversible codon model.
 
     Kaehler, Yap, Huttley, 2017, Gen Biol Evol 9(1): 134–49"""
@@ -2732,7 +2733,7 @@ WG01_freqs = {
 
 
 @register_model("protein")
-def DSO78(**kw):
+def DSO78(**kw: Any):
     """Dayhoff et al 1978 empirical protein model
     Dayhoff, MO, Schwartz RM, and Orcutt, BC. 1978
     A model of evolutionary change in proteins. Pp. 345-352.
@@ -2748,7 +2749,7 @@ def DSO78(**kw):
 
 
 @register_model("protein")
-def JTT92(**kw):
+def JTT92(**kw: Any):
     """Jones, Taylor and Thornton 1992 empirical protein model
     Jones DT, Taylor WR, Thornton JM.
     The rapid generation of mutation data matrices from protein sequences.
@@ -2763,7 +2764,7 @@ def JTT92(**kw):
 
 
 @register_model("protein")
-def AH96(**kw):
+def AH96(**kw: Any):
     """Adachi and Hasegawa 1996 empirical model for mitochondrial proteins.
     Adachi J, Hasegawa M.
     Model of amino acid substitution in proteins encoded by mitochondrial DNA.
@@ -2777,7 +2778,7 @@ def AH96(**kw):
     )
 
 
-def get_model(name, **kw):
+def get_model(name, **kw: Any):
     """returns an instance of the named model
 
     name is case sensitive.
@@ -2804,12 +2805,12 @@ def get_model(name, **kw):
     return _all_models[name](**kw)
 
 
-def mtREV(**kw):
+def mtREV(**kw: Any):
     return AH96(**kw)
 
 
 @register_model("protein")
-def AH96_mtmammals(**kw):
+def AH96_mtmammals(**kw: Any):
     """Adachi and Hasegawa 1996 empirical model for mammalian mitochondrial
     proteins.
     Adachi J, Hasegawa M.
@@ -2824,12 +2825,12 @@ def AH96_mtmammals(**kw):
     )
 
 
-def mtmam(**kw):
+def mtmam(**kw: Any):
     return AH96_mtmammals(**kw)
 
 
 @register_model("protein")
-def WG01(**kw):
+def WG01(**kw: Any):
     """Whelan and Goldman 2001 empirical model for globular proteins.
     Whelan S, Goldman N.
     A general empirical model of protein evolution derived from multiple protein

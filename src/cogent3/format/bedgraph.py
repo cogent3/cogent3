@@ -1,3 +1,5 @@
+from typing import Any
+
 from cogent3.util.misc import get_merged_by_value_coords
 
 # following from https://cgwb.nci.nih.gov/goldenPath/help/bedgraph.html
@@ -63,7 +65,7 @@ def booleans(key, val) -> str:
     return "on" if val in (1, True, "on", "On", "ON") else "off"
 
 
-def get_header(name=None, description=None, color=None, **kwargs):
+def get_header(name=None, description=None, color=None, **kwargs: Any):
     """returns header line for bedgraph"""
     min_header = (
         'track type=bedGraph name="%(name)s" '
@@ -110,7 +112,7 @@ def bedgraph(
     name=None,
     description=None,
     color=None,
-    **kwargs,
+    **kwargs: Any,
 ):
     """returns a bed formatted string. Input data must be provided as
     [(chrom, start, end, val), ...]. These will be merged such that adjacent

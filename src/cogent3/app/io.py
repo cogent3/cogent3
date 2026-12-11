@@ -77,7 +77,7 @@ class register_datastore_reader:
         must be unique, a preceding '.' will be added if not already present
     """
 
-    def __init__(self, *args) -> None:
+    def __init__(self, *args: typing.Any) -> None:
         args = list(args)
         for i, suffix in enumerate(args):
             if suffix is None:
@@ -122,7 +122,7 @@ def open_data_store(
     suffix: str | None = None,
     limit: int | None = None,
     mode: str | Mode = READONLY,
-    **kwargs,
+    **kwargs: typing.Any,
 ) -> DataStoreABC:
     """returns DataStore instance of a type specified by the path suffix
 
@@ -332,7 +332,7 @@ class load_aligned(LoaderApp, cite=cite_cogent3):
         self,
         moltype: MolTypes | None = None,
         format_name: str | None = None,
-        **kwargs,
+        **kwargs: typing.Any,
     ) -> None:
         """
         Parameters
@@ -374,7 +374,7 @@ class load_unaligned(LoaderApp, cite=cite_cogent3):
         *,
         moltype: MolTypes | None = None,
         format_name: str | None = None,
-        **kwargs,
+        **kwargs: typing.Any,
     ) -> None:
         """
         Parameters
@@ -634,7 +634,7 @@ class write_seqs(WriterApp, cite=cite_cogent3):
         id_from_source: typing.Callable[[object], str | None] = get_unique_id,
         format_name: str = "fasta",
         warn_unsaved_metadata: bool = False,
-        **kwargs,
+        **kwargs: typing.Any,
     ) -> None:
         """
         Parameters
@@ -699,7 +699,7 @@ class write_tabular(WriterApp, cite=cite_cogent3):
         data_store: DataStoreABC,
         id_from_source: typing.Callable[[object], str | None] = get_unique_id,
         format_name: str = "tsv",
-        **kwargs,
+        **kwargs: typing.Any,
     ) -> None:
         """
         data_store

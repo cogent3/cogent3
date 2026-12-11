@@ -133,12 +133,12 @@ def iterable(item):
         return [item]
 
 
-def curry(f, *a, **kw):
+def curry(f, *a: Any, **kw: Any):
     """curry(f,x)(y) = f(x,y) or = lambda y: f(x,y)
 
     modified from python cookbook"""
 
-    def curried(*more_a, **more_kw):
+    def curried(*more_a: Any, **more_kw: Any):
         return f(*(a + more_a), **dict(kw, **more_kw))
 
     # make docstring for curried funtion
@@ -294,7 +294,7 @@ def DistanceFromMatrix(
 class ClassChecker:
     """Container for classes: 'if t in x == True' if t is the right class."""
 
-    def __init__(self, *Classes) -> None:
+    def __init__(self, *Classes: Any) -> None:
         """Returns a new ClassChecker that accepts specified classes."""
         type_type = type(str)
         for c in Classes:
@@ -391,7 +391,7 @@ class FunctionWrapper:
     def _default(self, x):
         return x
 
-    def __call__(self, *args, **kwargs):
+    def __call__(self, *args: Any, **kwargs: Any):
         return self.Function(*args, **kwargs)
 
 
@@ -627,7 +627,7 @@ class ConstrainedList(ConstrainedContainer, list):
             )
         list.insert(self, position, self.mask(item))
 
-    def __getslice__(self, *args, **kwargs):
+    def __getslice__(self, *args: Any, **kwargs: Any):
         """Make sure slice remembers the constraint."""
         # to be deleted in py3
         val = list.__getslice__(self, *args, **kwargs)
@@ -637,7 +637,7 @@ class ConstrainedList(ConstrainedContainer, list):
             result.mask = mask
         return result
 
-    def __getitem__(self, *args, **kwargs):
+    def __getitem__(self, *args: Any, **kwargs: Any):
         """Make sure slice remembers the constraint."""
         if len(args) == 1 and type(args[0]) == int and not kwargs:
             return list.__getitem__(self, args[0])

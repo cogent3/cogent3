@@ -596,7 +596,7 @@ class Shape:
         showlegend=True,
         hoverinfo=None,
         fillcolor=None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         self.filled = filled
         self.fillcolor = fillcolor
@@ -904,7 +904,7 @@ class _MakeShape:
         "variation": Diamond,
     }
 
-    def __call__(self, type_=None, name=None, coords=None, **kwargs):
+    def __call__(self, type_=None, name=None, coords=None, **kwargs: Any):
         if hasattr(type_, "map"):
             if not type_.map.useful:
                 return None

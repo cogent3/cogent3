@@ -46,7 +46,7 @@ class ParametricBootstrapCore:
     def run(
         self,
         show_progress: bool | Progress | dict[str, Any] = False,
-        **opt_args,  # type: ignore[type-arg]
+        **opt_args: Any,  # type: ignore[type-arg]
     ) -> None:
         # Sets self.observed and self.results (a list _numreplicates long) to
         # whatever is returned from self.simplify([LF result from each PC]).

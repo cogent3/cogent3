@@ -301,7 +301,7 @@ def _number_formatter(template):
 Stats = namedtuple("Stats", ["length", "fraction_variable", "dist", "variance"])
 
 
-def _make_stat_table(stats, names, **kwargs) -> "Table":
+def _make_stat_table(stats, names, **kwargs: typing.Any) -> "Table":
     from cogent3.core.table import Table
 
     header = ["Seq1 \\ Seq2", *names]
@@ -565,7 +565,10 @@ class HammingPair(_PairwiseDistance):
     valid_moltypes = ("dna", "rna", "protein", "text", "bytes")
 
     def __init__(
-        self, moltype: c3_moltype.MolTypeLiteral = "text", *args, **kwargs
+        self,
+        moltype: c3_moltype.MolTypeLiteral = "text",
+        *args: typing.Any,
+        **kwargs: typing.Any,
     ) -> None:
         """states: the valid sequence states"""
         super().__init__(moltype, *args, **kwargs)
@@ -578,7 +581,10 @@ class ProportionIdenticalPair(_PairwiseDistance):
     valid_moltypes = ("dna", "rna", "protein", "text", "bytes")
 
     def __init__(
-        self, moltype: c3_moltype.MolTypeLiteral = "text", *args, **kwargs
+        self,
+        moltype: c3_moltype.MolTypeLiteral = "text",
+        *args: typing.Any,
+        **kwargs: typing.Any,
     ) -> None:
         """states: the valid sequence states"""
         super().__init__(moltype, *args, **kwargs)
@@ -609,7 +615,10 @@ class _NucleicSeqPair(_PairwiseDistance):
     valid_moltypes = ("dna", "rna")
 
     def __init__(
-        self, moltype: c3_moltype.MolTypeLiteral = "dna", *args, **kwargs
+        self,
+        moltype: c3_moltype.MolTypeLiteral = "dna",
+        *args: typing.Any,
+        **kwargs: typing.Any,
     ) -> None:
         super().__init__(moltype, *args, **kwargs)
         if not _same_moltype(
@@ -627,7 +636,10 @@ class JC69Pair(_NucleicSeqPair):
     """JC69 distance calculator for pairwise alignments"""
 
     def __init__(
-        self, moltype: c3_moltype.MolTypeLiteral = "dna", *args, **kwargs
+        self,
+        moltype: c3_moltype.MolTypeLiteral = "dna",
+        *args: typing.Any,
+        **kwargs: typing.Any,
     ) -> None:
         """states: the valid sequence states"""
         super().__init__(moltype, *args, **kwargs)
@@ -638,7 +650,10 @@ class TN93Pair(_NucleicSeqPair):
     """TN93 calculator for pairwise alignments"""
 
     def __init__(
-        self, moltype: c3_moltype.MolTypeLiteral = "dna", *args, **kwargs
+        self,
+        moltype: c3_moltype.MolTypeLiteral = "dna",
+        *args: typing.Any,
+        **kwargs: typing.Any,
     ) -> None:
         """states: the valid sequence states"""
         super().__init__(moltype, *args, **kwargs)
@@ -679,8 +694,8 @@ class LogDetPair(_PairwiseDistance):
         self,
         moltype: c3_moltype.MolTypeLiteral = "dna",
         use_tk_adjustment=True,
-        *args,
-        **kwargs,
+        *args: typing.Any,
+        **kwargs: typing.Any,
     ) -> None:
         """Arguments:
         - moltype: string or moltype instance (must be dna or rna)
@@ -690,7 +705,9 @@ class LogDetPair(_PairwiseDistance):
         self.func = _logdet
         self._func_args = [use_tk_adjustment]
 
-    def run(self, use_tk_adjustment=None, *args, **kwargs) -> None:
+    def run(
+        self, use_tk_adjustment=None, *args: typing.Any, **kwargs: typing.Any
+    ) -> None:
         if use_tk_adjustment is not None:
             self._func_args = [use_tk_adjustment]
 
@@ -703,7 +720,10 @@ class ParalinearPair(_PairwiseDistance):
     valid_moltypes = ("dna", "rna", "protein")
 
     def __init__(
-        self, moltype: c3_moltype.MolTypeLiteral = "dna", *args, **kwargs
+        self,
+        moltype: c3_moltype.MolTypeLiteral = "dna",
+        *args: typing.Any,
+        **kwargs: typing.Any,
     ) -> None:
         super().__init__(moltype, *args, **kwargs)
         self.func = _paralinear
@@ -719,7 +739,9 @@ _calculators = {
 }
 
 
-def get_distance_calculator(name: str, *args, **kwargs) -> _PairwiseDistance:
+def get_distance_calculator(
+    name: str, *args: typing.Any, **kwargs: typing.Any
+) -> _PairwiseDistance:
     """returns a pairwise distance calculator
 
     name is converted to lower case"""
@@ -808,7 +830,7 @@ class DistanceMatrix(DictArray):
         header = ["names", *list(self.names)]
         return Table(header=header, data=data, index_name="names")
 
-    def to_dict(self, **kwargs) -> dict[tuple[str, str], float]:
+    def to_dict(self, **kwargs: typing.Any) -> dict[tuple[str, str], float]:
         """Returns a flattened dict with diagonal elements removed"""
         result = super().to_dict(flatten=True)
         for n1 in self.names:

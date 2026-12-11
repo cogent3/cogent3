@@ -402,7 +402,6 @@ dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 "src/cogent3/maths/optimisers.py" = [
     "ANN",
     "C901",
-    "F821",
     "N818",
     "PLR0912",
     "TRY301",

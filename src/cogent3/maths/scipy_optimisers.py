@@ -1,12 +1,13 @@
 #!/usr/bin/env python
 import math
+from typing import Any
 
 import numpy
 
 from cogent3.maths.scipy_optimize import brent, fmin_powell
 
 
-def bound_brent(func, brack=None, **kw):
+def bound_brent(func, brack=None, **kw: Any):
     """Given a function and an initial point, find another
     point within the bounds, then use the two points to
     bracket a minimum.
@@ -45,7 +46,7 @@ class _SciPyOptimiser:
     Since these are local optimisers, we sometimes restart them to
     check the result is stable.  Cost is less than 2-fold slowdown"""
 
-    def maximise(self, function, *args, **kw):
+    def maximise(self, function, *args: Any, **kw: Any):
         def nf(x):
             return -1 * function(x)
 
@@ -100,7 +101,7 @@ class _SciPyOptimiser:
 class Powell(_SciPyOptimiser):
     """Uses an infinity avoiding version of the Brent line search."""
 
-    def _minimise(self, f, x, **kw):
+    def _minimise(self, f, x, **kw: Any):
         result = fmin_powell(f, x, linesearch=bound_brent, **kw)
         # same length full-results tuple as simplex:
         (xopt, fval, directions, iterations, func_calls, warnflag) = result

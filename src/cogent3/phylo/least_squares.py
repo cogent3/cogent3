@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 import contextlib
+from typing import Any
 
 import numpy
 from numpy.linalg import solve as solve_linear_equations
@@ -84,6 +85,6 @@ class WLS(TreeEvaluator):
         return (err, ancestry2tree(ancestry, lengths, names))
 
 
-def wls(*args, **kw):
+def wls(*args: Any, **kw: Any):
     (err, tree) = WLS(*args).trex(**kw)
     return tree

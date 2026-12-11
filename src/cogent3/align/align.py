@@ -1,3 +1,5 @@
+from typing import Any
+
 import numpy
 
 from cogent3.align import indel_model, pairwise
@@ -52,7 +54,7 @@ def _align_pairwise(
     local,
     return_alignment=True,
     return_score=False,
-    **kw,
+    **kw: Any,
 ):
     """Generic alignment with any substitution model and indel model"""
     [p1, p2] = [
@@ -73,7 +75,7 @@ def _align_pairwise(
     return score
 
 
-def classic_align_pairwise(s1, s2, Sd, d, e, local, return_score=False, **kw):
+def classic_align_pairwise(s1, s2, Sd, d, e, local, return_score=False, **kw: Any):
     """Alignment specified by gap costs and a score matrix"""
     TM = indel_model.classic_gap_scores(d, e)
     a1 = s1.moltype.alphabet

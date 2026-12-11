@@ -1,5 +1,6 @@
 import csv
 import pathlib
+from typing import Any
 
 from scinexus.io_util import open_
 
@@ -129,7 +130,7 @@ def load_delimited(
     with_title=False,
     with_legend=False,
     limit=None,
-    **kwargs,
+    **kwargs: Any,
 ):
     """
     basic processing of tabular data

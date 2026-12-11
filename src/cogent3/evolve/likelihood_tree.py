@@ -1,6 +1,8 @@
 """Leaf and Edge classes that can calculate their likelihoods.
 Each leaf holds a sequence.  Used by a likelihood function."""
 
+from typing import Any
+
 import numpy
 
 from cogent3.core.alphabet import AlphabetError
@@ -126,7 +128,7 @@ class _LikelihoodTreeEdge:
     def make_partial_likelihoods_array(self):
         return numpy.ones(self.shape, float)
 
-    def sum_input_likelihoods(self, *likelihoods):
+    def sum_input_likelihoods(self, *likelihoods: Any):
         result = numpy.ones(self.shape, float)
         self.sum_input_likelihoodsR(result, *likelihoods)
         return result
@@ -151,7 +153,7 @@ class LikelihoodTreeEdge(_LikelihoodTreeEdge):
     BASE = 2.0**100
     LOG_BASE = numpy.log(BASE)
 
-    def sum_input_likelihoodsR(self, result, *likelihoods):
+    def sum_input_likelihoodsR(self, result, *likelihoods: Any):
         if not self.indexes.flags["C_CONTIGUOUS"]:
             self.indexes = numpy.ascontiguousarray(self.indexes)
         if not result.flags["C_CONTIGUOUS"]:
