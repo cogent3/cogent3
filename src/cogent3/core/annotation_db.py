@@ -2219,18 +2219,61 @@ class SqliteAnnotationDbMixin:
             for tname in table_names
         }
 
-        src_cache, dest_cache = other_db._lookup_cache, self._lookup_cache
-        for tname in other_db.table_names:
-            sql, vals = _select_records_sql(table_name=tname, conditions=conditions)
-            data = other_db._execute_sql(sql, vals).fetchall()
-            val_placeholder = ", ".join("?" * len(col_order[tname]))
-            sql = f"INSERT INTO {tname} ({', '.join(col_order[tname])}) VALUES ({val_placeholder})"
-            with self._lookup_transaction():
-                if src_cache is not None and dest_cache is not None:
-                    data = _remap_lookup_ids(
-                        data, col_order[tname], src_cache, dest_cache
-                    )
-                self.db.executemany(sql, data)
+        for tname in table_names:
+            sql, vals = _select_records_sql(
+                table_name=tname,
+                conditions=conditions,
+                columns=["rowid", *col_order[tname]],
+            )
+            rows = other_db._execute_sql(sql, vals).fetchall()
+            self._insert_copied_rows(other_db, tname, col_order[tname], rows)
+
+    def _insert_copied_rows(
+        self,
+        other_db: SqliteAnnotationDbMixin,
+        table_name: str,
+        columns: list[str],
+        rows: PySeq[PySeq[Any]],
+    ) -> None:
+        """Insert rows copied from other_db, keeping their names and links.
+
+        Each row is its rowid in other_db, followed by values for columns.
+        Links are copied only when both the parent and the child are in rows.
+        """
+        # waiting links are resolved by name, so resolve them before copied
+        # rows add more names
+        self._flush_pending_hierarchy()
+        other_db._flush_pending_hierarchy()
+        old_rowids = [row[0] for row in rows]
+        data: PySeq[PySeq[Any]] = [tuple(row[1:]) for row in rows]
+        placeholders = ", ".join("?" * len(columns))
+        sql = f"INSERT INTO {table_name} ({', '.join(columns)}) VALUES ({placeholders})"
+        with self._lookup_transaction():
+            if other_db._lookup_cache is not None and self._lookup_cache is not None:
+                data = _remap_lookup_ids(
+                    data, columns, other_db._lookup_cache, self._lookup_cache
+                )
+            last_rowid: int = self.db.execute(
+                f"SELECT COALESCE(MAX(rowid), 0) FROM {table_name}"
+            ).fetchone()[0]
+            self.db.executemany(sql, data)
+            if not (self._can_use_hierarchy() and other_db._can_use_hierarchy()):
+                return
+            # sqlite numbers each inserted row one past the current maximum
+            new_rowid = {old: last_rowid + 1 + i for i, old in enumerate(old_rowids)}
+            links = other_db.db.execute(
+                "SELECT child_id, parent_id FROM feature_hierarchy WHERE table_name = ?",
+                (table_name,),
+            )
+            self.db.executemany(
+                "INSERT OR IGNORE INTO feature_hierarchy "
+                "(child_id, parent_id, table_name) VALUES (?, ?, ?)",
+                [
+                    (new_rowid[child], new_rowid[parent], table_name)
+                    for child, parent in links
+                    if child in new_rowid and parent in new_rowid
+                ],
+            )
 
     def to_json(self) -> str:
         return json.dumps(self.to_rich_dict())
@@ -2331,21 +2374,14 @@ class SqliteAnnotationDbMixin:
                 r["name"]
                 for r in self.db.execute(f"PRAGMA table_info({table_name})").fetchall()
             ]
-            pos = ", ".join("?" * len(cols))
-            sql = f"INSERT INTO {table_name} ({','.join(cols)}) VALUES ({pos});"
-            records = [
-                tuple(record[c] for c in cols)
-                for record in self._get_records_matching(
+            rows = list(
+                self._get_records_matching(
                     table_name=table_name,
+                    columns=("rowid", *cols),
                     **kwargs,
                 )
-            ]
-            with result._lookup_transaction():
-                if self._lookup_cache is not None and result._lookup_cache is not None:
-                    records = _remap_lookup_ids(
-                        records, cols, self._lookup_cache, result._lookup_cache
-                    )
-                result.db.executemany(sql, records)
+            )
+            result._insert_copied_rows(self, table_name, cols, rows)
 
         return result
 
