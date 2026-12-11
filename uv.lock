@@ -660,7 +660,7 @@ wheels = [
 
 [[package]]
 name = "cogent3"
-version = "2026.12.6"
+version = "2026.12.11"
 source = { editable = "." }
 dependencies = [
     { name = "charset-normalizer" },

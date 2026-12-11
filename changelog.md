@@ -1,4 +1,39 @@
 
+<a id='changelog-2026.12.11'></a>
+# Changes in release "2026.12.11"
+
+Bug fixes and minor enhancements.
+
+## Contributors
+
+- Thanks to @uliseshmc for reporting the shadow masking issue in #2858, along
+  with a notebook that showed the problem.
+
+## Enhancements
+
+- `with_masked_annotations()` on sequences and alignments has a new
+  `strict_masking` argument. When True, masking is applied even if a sequence
+  has none of the requested features, so with `shadow=True` that sequence is
+  entirely masked. The default (False) returns such a sequence unchanged.
+  Addresses #2858.
+
+- Loading annotations into a file-backed db, and copying records into one
+  with `update()`, are faster. New seqid and biotype names are saved in one
+  commit per batch, not one per name.
+
+## Bug fixes
+
+- Features of a collection member stored with an offset are now found when
+  the member is reverse complemented or sliced with a step other than 1.
+  Previously their sequence was empty.
+- After renaming sequences, `get_seq()`, `take_seqs()` and
+  `copy_annotations()` with copied annotations now find each sequence's
+  features. They search by the names the sequences are stored under.
+- Annotation db `update()` and `subset()` now keep the seqid, biotype and
+  source of copied records, and their parent and child links.
+- Querying an annotation db for a seqid or biotype it lacks no longer adds
+  that name to the db. Such queries now work on a read-only db file.
+
 <a id='changelog-2026.12.6'></a>
 # Changes in release "2026.12.6"
 
