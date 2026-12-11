@@ -2253,14 +2253,17 @@ class SqliteAnnotationDbMixin:
                 data = _remap_lookup_ids(
                     data, columns, other_db._lookup_cache, self._lookup_cache
                 )
-            last_rowid: int = self.db.execute(
-                f"SELECT COALESCE(MAX(rowid), 0) FROM {table_name}"
-            ).fetchone()[0]
             self.db.executemany(sql, data)
             if not (self._can_use_hierarchy() and other_db._can_use_hierarchy()):
                 return
-            # sqlite numbers each inserted row one past the current maximum
-            new_rowid = {old: last_rowid + 1 + i for i, old in enumerate(old_rowids)}
+            # sqlite numbers each inserted row one past the current maximum,
+            # and the open write transaction stops other writers adding rows
+            # until it commits, so the copied rows are the last ones
+            last_rowid: int = self.db.execute(
+                f"SELECT COALESCE(MAX(rowid), 0) FROM {table_name}"
+            ).fetchone()[0]
+            first_rowid = last_rowid - len(old_rowids) + 1
+            new_rowid = {old: first_rowid + i for i, old in enumerate(old_rowids)}
             links = other_db.db.execute(
                 "SELECT child_id, parent_id FROM feature_hierarchy WHERE table_name = ?",
                 (table_name,),
