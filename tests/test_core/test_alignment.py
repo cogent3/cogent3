@@ -1541,19 +1541,26 @@ def test_sequence_collection_take_seqs_wrong_name(
 
 
 @pytest.mark.parametrize(
+    "renamers",
+    [(), (str.upper,), (str.upper, _add_x)],
+    ids=["none", "upper", "upper_then_x"],
+)
+@pytest.mark.parametrize(
     "mk_cls",
     [c3_alignment.make_unaligned_seqs, c3_alignment.make_aligned_seqs],
 )
-def test_sequence_collection_take_seqs_copy_annotations(gff_db, mk_cls):
+def test_sequence_collection_take_seqs_copy_annotations(gff_db, mk_cls, renamers):
     data = {"test_seq": "ACGT--", "test_seq2": "CGTTTA"}
     seq_coll = mk_cls(data, moltype="dna", annotation_db=gff_db)
     seq_coll.annotation_db = gff_db
+    seq_coll = _apply_renamers(seq_coll, renamers)
+    seq1_name, seq2_name = seq_coll.names
     # if copy annotations is true, only the annotations for the selected seqs should be copied
-    just_seq2 = seq_coll.take_seqs(names="test_seq2", copy_annotations=True)
+    just_seq2 = seq_coll.take_seqs(names=seq2_name, copy_annotations=True)
     assert len(just_seq2.annotation_db) == 1
 
     # if copy annotations is false, the annotation db should be the same as original
-    just_seq1 = seq_coll.take_seqs(names="test_seq", copy_annotations=False)
+    just_seq1 = seq_coll.take_seqs(names=seq1_name, copy_annotations=False)
     assert just_seq1.annotation_db == gff_db
     close_dbs(just_seq1, just_seq2, seq_coll)
 
@@ -1636,6 +1643,18 @@ def test_sequence_collection_get_seq():
         seqs.get_seq("seqx")
 
 
+def _apply_renamers(coll, renamers):
+    for renamer in renamers:
+        coll = coll.renamed_seqs(renamer)
+    return coll
+
+
+@pytest.mark.parametrize("by_index", [False, True])
+@pytest.mark.parametrize(
+    ("renamers", "name"),
+    [((), "a"), ((str.upper,), "A"), ((str.upper, _add_x), "A_x")],
+    ids=["none", "upper", "upper_then_x"],
+)
 @pytest.mark.parametrize(
     ("mk_cls", "data"),
     [
@@ -1649,21 +1668,103 @@ def test_sequence_collection_get_seq():
         ),
     ],
 )
-def test_get_seq_copy_annotations(mk_cls, data):
+def test_get_seq_copy_annotations(mk_cls, data, renamers, name, by_index):
     db = GffAnnotationDb()
     db.add_feature(seqid="a", biotype="gene", name="ga", spans=[(102, 106)])
     db.add_feature(seqid="b", biotype="gene", name="gb", spans=[(0, 3)])
     coll = mk_cls(data, moltype="dna", offset={"a": 100}, annotation_db=db)
-    got = coll.get_seq("a", copy_annotations=True)
+    coll = _apply_renamers(coll, renamers)
+    got = coll.get_seq(0 if by_index else name, copy_annotations=True)
     assert got.annotation_offset == 100
     assert got.annotation_db is not coll.annotation_db
     assert len(got.annotation_db) == 1
     assert [str(f.get_slice()) for f in got.get_features(name="ga")] == ["ACCC"]
     got.add_feature(biotype="gene", name="new", spans=[(0, 2)])
     assert len(coll.annotation_db) == 2
-    member = coll.get_seq("a")
+    member = coll.get_seq(name)
     assert [str(f.get_slice()) for f in member.get_features(name="ga")] == ["ACCC"]
     close_dbs(got, coll)
+
+
+@pytest.mark.parametrize(
+    "mk_cls", [c3_alignment.make_unaligned_seqs, c3_alignment.make_aligned_seqs]
+)
+def test_get_seq_copy_annotations_not_first_seqid(mk_cls):
+    db = GffAnnotationDb()
+    db.add_feature(seqid="a", biotype="gene", name="ga", spans=[(0, 3)])
+    db.add_feature(seqid="b", biotype="exon", name="eb", spans=[(2, 6)])
+    coll = mk_cls(
+        {"a": "AAACCCGGGAAT", "b": "TTTGGGCCCAAT"}, moltype="dna", annotation_db=db
+    )
+    expect = [(f.biotype, f.name) for f in coll.get_seq("b").get_features()]
+    got = coll.get_seq("b", copy_annotations=True)
+    assert (
+        [(f.biotype, f.name) for f in got.get_features()] == expect == [("exon", "eb")]
+    )
+    close_dbs(got, coll)
+
+
+def _db_state(db):
+    records = sorted(
+        (r["seqid"], r["biotype"], r["name"]) for r in db.get_records_matching()
+    )
+    names = {
+        table: [tuple(r) for r in db.db.execute(f"SELECT id, name FROM {table}")]
+        for table in ("seqids", "biotypes", "sources")
+    }
+    return records, names
+
+
+@pytest.fixture
+def external_db():
+    # zzz is another species, added first so seqid and biotype ids differ
+    db = GffAnnotationDb()
+    db.add_feature(seqid="zzz", biotype="CDS", name="g_zzz", spans=[(0, 3)])
+    db.add_feature(seqid="a", biotype="gene", name="g_a", spans=[(0, 3)])
+    db.add_feature(seqid="b", biotype="exon", name="g_b", spans=[(2, 6)])
+    yield db
+    db.close()
+
+
+@pytest.mark.parametrize("start_db", [False, True], ids=["no_db", "empty_db"])
+@pytest.mark.parametrize(
+    "renamers",
+    [(), (str.upper,), (str.upper, _add_x)],
+    ids=["none", "upper", "upper_then_x"],
+)
+@pytest.mark.parametrize(
+    "mk_cls", [c3_alignment.make_unaligned_seqs, c3_alignment.make_aligned_seqs]
+)
+def test_copy_annotations_renamed(external_db, mk_cls, renamers, start_db):
+    kwargs = {"annotation_db": GffAnnotationDb()} if start_db else {}
+    coll = mk_cls({"a": "AAACCCGGGT", "b": "TTTGGGCCCA"}, moltype="dna", **kwargs)
+    coll = _apply_renamers(coll, renamers)
+    before = _db_state(external_db)
+    coll.copy_annotations(external_db)
+    name_a, name_b = coll.names
+    got = {n: [f.name for f in coll.get_seq(n).get_features()] for n in coll.names}
+    assert got == {name_a: ["g_a"], name_b: ["g_b"]}
+    assert {r["seqid"] for r in coll.annotation_db.get_records_matching()} == {
+        "a",
+        "b",
+    }
+    assert _db_state(external_db) == before
+    close_dbs(coll)
+
+
+@pytest.mark.parametrize(
+    "mk_cls", [c3_alignment.make_unaligned_seqs, c3_alignment.make_aligned_seqs]
+)
+def test_copy_annotations_renamed_ignores_new_names(mk_cls):
+    # the db's A and B are other sequences, not the renamed a and b
+    db = GffAnnotationDb()
+    db.add_feature(seqid="A", biotype="gene", name="other_A", spans=[(0, 3)])
+    db.add_feature(seqid="B", biotype="gene", name="other_B", spans=[(0, 3)])
+    coll = mk_cls({"a": "AAACCCGGGT", "b": "TTTGGGCCCA"}, moltype="dna")
+    coll = coll.renamed_seqs(str.upper)
+    coll.copy_annotations(db)
+    assert not coll.has_annotation_db()
+    db.close()
 
 
 def _member_view(coll, view):

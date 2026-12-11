@@ -1,6 +1,8 @@
 import contextlib
 import io
+import os
 import pathlib
+import sqlite3
 
 import numpy
 import pytest
@@ -1139,6 +1141,165 @@ def test_gff_update_db_from_other_db_existing_none_seqid(gff_db, gff_small_db):
     assert gff_db.num_matches() == expect
 
 
+def _record_keys(db, **kwargs):
+    return sorted(
+        (
+            (
+                r["seqid"],
+                r["biotype"],
+                r.get("source"),
+                r["name"],
+                r["start"],
+                r["stop"],
+            )
+            for r in db.get_records_matching(**kwargs)
+        ),
+        key=repr,
+    )
+
+
+@pytest.mark.parametrize("seqids", [None, ["user_seq"]])
+@pytest.mark.parametrize("db_name", ["gff_db", "gb_db"])
+def test_update_keeps_seqid_biotype_source(db_name, seqids, request):
+    # the destination numbers its names in a different order, so its lookup
+    # ids differ from the source's
+    src = request.getfixturevalue(db_name)
+    src.add_feature(seqid="user_seq", biotype="user_bt", name="u1", spans=[(0, 5)])
+    dest = type(src)()
+    dest.add_feature(seqid="user_seq", biotype="user_bt", name="u0", spans=[(2, 4)])
+    dest.add_feature(seqid="decoy", biotype="decoy_bt", name="decoy", spans=[(0, 1)])
+    expect = sorted(
+        _record_keys(src, seqid=seqids[0] if seqids else None) + _record_keys(dest),
+        key=repr,
+    )
+    dest.update(src, seqids=seqids)
+    assert _record_keys(dest) == expect
+    dest.close()
+
+
+def _lookup_tables(db):
+    return {
+        table: [tuple(r) for r in db.db.execute(f"SELECT id, name FROM {table}")]
+        for table in ("seqids", "biotypes", "sources")
+    }
+
+
+@pytest.fixture
+def human_db():
+    db = GffAnnotationDb()
+    db.add_feature(seqid="human", biotype="gene", name="h1", spans=[(0, 10)])
+    db.add_feature(
+        seqid="human", biotype="CDS", name="c1", spans=[(2, 8)], parent_id="h1"
+    )
+    yield db
+    db.close()
+
+
+@pytest.mark.parametrize(
+    ("query", "expect"),
+    [
+        (lambda db: db.num_matches(seqid="dog"), 0),
+        (lambda db: db.num_matches(biotype="exon"), 0),
+        (lambda db: db.num_matches(biotype=["gene", "exon"]), 1),
+        (lambda db: list(db.get_features_matching(seqid="dog")), []),
+        (lambda db: db.count_distinct(seqid="dog", biotype=True).shape, (0, 2)),
+        (lambda db: list(db.get_feature_children(name="h1", biotype="exon")), []),
+        (
+            lambda db: [
+                f["name"] for f in db.get_feature_children(name="h1", biotype="CDS")
+            ],
+            ["c1"],
+        ),
+    ],
+    ids=[
+        "num_seqid",
+        "num_biotype",
+        "num_biotype_list",
+        "features_seqid",
+        "count_distinct",
+        "children_unknown_biotype",
+        "children_known_biotype",
+    ],
+)
+def test_query_unknown_name_leaves_lookup_tables(human_db, query, expect):
+    before = _lookup_tables(human_db)
+    assert query(human_db) == expect
+    assert _lookup_tables(human_db) == before
+
+
+def test_update_leaves_source_lookup_tables(human_db):
+    before = _lookup_tables(human_db)
+    dest = GffAnnotationDb()
+    dest.update(human_db, seqids=["human", "dog"])
+    assert _lookup_tables(human_db) == before
+    assert dest.num_matches() == human_db.num_matches()
+    dest.close()
+
+
+def test_add_after_query_for_unknown_name(human_db):
+    human_db.num_matches(seqid="dog")
+    human_db.add_feature(seqid="dog", biotype="gene", name="d1", spans=[(0, 3)])
+    got = [f["seqid"] for f in human_db.get_features_matching(name="d1")]
+    assert got == ["dog"]
+
+
+def test_query_unknown_name_read_only_file(human_db, tmp_path):
+    path = tmp_path / "ro.c3gffdb"
+    human_db.write(path)
+    path.chmod(0o444)
+    if os.access(path, os.W_OK):
+        pytest.skip("file permissions are not enforced, e.g. running as root")
+    db = GffAnnotationDb.from_file(path)
+    assert (db.num_matches(seqid="dog"), db.num_matches(seqid="human")) == (0, 2)
+    db.close()
+
+
+def _stored_seqid(db, name):
+    sql = (
+        "SELECT s.name FROM user u LEFT JOIN seqids s ON u.seqid_id = s.id "
+        "WHERE u.name = ?"
+    )
+    return db.db.execute(sql, (name,)).fetchone()[0]
+
+
+@pytest.mark.parametrize(
+    ("cls", "bad_records", "kwargs", "error"),
+    [
+        (
+            GffAnnotationDb,
+            {
+                "a": {
+                    "seqid": "chrNew",
+                    "biotype": "gene",
+                    "name": "a",
+                    "spans": [(0, 5)],
+                },
+                "b": {"seqid": "chr1", "biotype": "gene", "name": "b", "spans": []},
+            },
+            {},
+            ValueError,
+        ),
+        (GenbankAnnotationDb, [{"type": "gene"}, {}], {"seqid": "chrNew"}, KeyError),
+    ],
+    ids=["gff", "genbank"],
+)
+def test_failed_add_records_keeps_seqids_consistent(cls, bad_records, kwargs, error):
+    # a failed load followed by a rolled back write must not leave the
+    # lookup cache holding ids that are missing from the db
+    db = cls()
+    db.add_feature(seqid="chr1", biotype="gene", name="g0", spans=[(0, 3)])
+    with pytest.raises(error):
+        db.add_records(bad_records, **kwargs)
+    with pytest.raises(sqlite3.ProgrammingError):
+        db.add_feature(
+            seqid="chr1", biotype="gene", name="x", spans=[(0, 3)], attributes=object()
+        )
+    db.add_feature(seqid="chrOther", biotype="gene", name="g2", spans=[(0, 3)])
+    db.add_feature(seqid="chrNew", biotype="gene", name="g1", spans=[(0, 3)])
+    assert (_stored_seqid(db, "g1"), _stored_seqid(db, "g2")) == ("chrNew", "chrOther")
+    db.close()
+
+
 def test_relative_position_negative_feature(seq_db):
     orig_feat_span = next(iter(seq_db.get_features(name="Transcript:B0019.1"))).map
 
@@ -1521,6 +1682,191 @@ def test_subset_gff3_db_source(gff_db, tmp_dir):
     # BUT the CDS records get merged into a single row
     assert len(subset) == 6
     subset.close()
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"seqid": "user_seq"}, {"biotype": "exon"}])
+@pytest.mark.parametrize("db_name", ["gff_db", "gb_db"])
+def test_subset_keeps_seqid_biotype_source(db_name, kwargs, request):
+    db = request.getfixturevalue(db_name)
+    db.add_feature(seqid="user_seq", biotype="exon", name="u1", spans=[(0, 5)])
+    subset = db.subset(**kwargs)
+    assert _record_keys(subset) == _record_keys(db, **kwargs)
+    subset.close()
+
+
+def _write_gff(path, rows):
+    path.write_text("".join("\t".join(row) + "\n" for row in rows))
+    return path
+
+
+def _gff_row(seqid, biotype, attrs):
+    return (seqid, ".", biotype, "1", "50", ".", "+", ".", attrs)
+
+
+@pytest.fixture
+def linked_db(tmp_path):
+    # rows are ordered so that no copy keeps a row's number: s1 rows sit
+    # between g2 and t2, and a user row on s1 comes before ug and ut
+    path = _write_gff(
+        tmp_path / "linked.gff",
+        [
+            _gff_row("s2", "gene", "ID=g2"),
+            _gff_row("s1", "gene", "ID=g1"),
+            _gff_row("s1", "mRNA", "ID=t1;Parent=g1"),
+            _gff_row("s2", "mRNA", "ID=t2;Parent=g2"),
+        ],
+    )
+    db = load_annotations(path=path)
+    db.add_feature(seqid="s1", biotype="gene", name="u1", spans=[(0, 9)])
+    db.add_feature(seqid="s2", biotype="gene", name="ug", spans=[(0, 9)])
+    db.add_feature(
+        seqid="s2", biotype="mRNA", name="ut", spans=[(0, 9)], parent_id="ug"
+    )
+    yield db
+    db.close()
+
+
+def _links(db):
+    # read links straight from the table, so a link to the wrong row shows up
+    db._flush_pending_hierarchy()
+    sql = (
+        "SELECT s.name, p.name, c.name FROM feature_hierarchy h "
+        "JOIN {table} p ON p.rowid = h.parent_id "
+        "JOIN {table} c ON c.rowid = h.child_id "
+        "JOIN seqids s ON s.id = p.seqid_id WHERE h.table_name = ?"
+    )
+    links = sorted(
+        tuple(row)
+        for table in db.table_names
+        for row in db.db.execute(sql.format(table=table), (table,))
+    )
+    num_stored = db.db.execute("SELECT COUNT(*) FROM feature_hierarchy").fetchone()[0]
+    return links, num_stored
+
+
+def _copy_by_update(src, seqids, tmp_path):
+    # the destination already has rows, including its own g2, so copied rows
+    # get new numbers and a copied name can match an existing feature
+    path = _write_gff(
+        tmp_path / "dest.gff",
+        [
+            _gff_row("d1", "gene", "ID=dg"),
+            _gff_row("d1", "mRNA", "ID=dt;Parent=dg"),
+            _gff_row("d1", "gene", "ID=g2"),
+        ],
+    )
+    dest = load_annotations(path=path)
+    dest.add_feature(seqid="d1", biotype="gene", name="du", spans=[(0, 9)])
+    dest.update(src, seqids=seqids)
+    return dest
+
+
+def _copy_by_subset(src, seqids, tmp_path):
+    return src.subset(seqid=seqids)
+
+
+@pytest.mark.parametrize(
+    ("copy", "dest_links"),
+    [(_copy_by_update, [("d1", "dg", "dt")]), (_copy_by_subset, [])],
+    ids=["update", "subset"],
+)
+@pytest.mark.parametrize(
+    ("seqids", "copied_links"),
+    [
+        (None, [("s1", "g1", "t1"), ("s2", "g2", "t2"), ("s2", "ug", "ut")]),
+        ("s2", [("s2", "g2", "t2"), ("s2", "ug", "ut")]),
+    ],
+    ids=["all", "s2"],
+)
+def test_copy_keeps_parent_child_links(
+    linked_db, tmp_path, copy, dest_links, seqids, copied_links
+):
+    got = copy(linked_db, seqids, tmp_path)
+    expect = sorted(dest_links + copied_links)
+    assert _links(got) == (expect, len(expect))
+    got.close()
+
+
+def test_update_keeps_destination_waiting_links(linked_db):
+    # add_records leaves dt's link to its parent g2 waiting, to be resolved
+    # by name later, and the copy brings in another g2
+    dest = GffAnnotationDb()
+    dest.add_records(
+        {
+            "g2": {"seqid": "d1", "biotype": "gene", "name": "g2", "spans": [(0, 9)]},
+            "dt": {
+                "seqid": "d1",
+                "biotype": "mRNA",
+                "name": "dt",
+                "spans": [(0, 9)],
+                "parent_id": "g2",
+            },
+        }
+    )
+    dest.update(linked_db, seqids="s2")
+    expect = [("d1", "g2", "dt"), ("s2", "g2", "t2"), ("s2", "ug", "ut")]
+    assert _links(dest) == (expect, len(expect))
+    dest.close()
+
+
+def test_subset_without_parents_has_no_links(linked_db):
+    subset = linked_db.subset(biotype="mRNA")
+    assert _links(subset) == ([], 0)
+    subset.close()
+
+
+class _WriterBeforeInsert:
+    # wraps a db connection so another connection adds a row to table just
+    # before the first rows are inserted into it
+    def __init__(self, conn, path, table):
+        self._conn = conn
+        self._path = path
+        self._table = table
+        self._written = False
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+    def __enter__(self):
+        return self._conn.__enter__()
+
+    def __exit__(self, *args):
+        return self._conn.__exit__(*args)
+
+    def executemany(self, sql, rows):
+        if not self._written and sql.startswith(f"INSERT INTO {self._table} "):
+            self._written = True
+            other = sqlite3.connect(self._path)
+            other.execute(f"INSERT INTO {self._table} (name) VALUES ('other')")
+            other.commit()
+            other.close()
+        return self._conn.executemany(sql, rows)
+
+
+def test_update_links_with_another_writer(linked_db, tmp_path):
+    # the destination already holds every name in the copy, so the copy
+    # takes no write lock before inserting its rows
+    path = _write_gff(
+        tmp_path / "dest.gff",
+        [
+            _gff_row("s1", "gene", "ID=g1"),
+            _gff_row("s1", "mRNA", "ID=t1;Parent=g1"),
+            _gff_row("s2", "gene", "ID=g2"),
+            _gff_row("s2", "mRNA", "ID=t2;Parent=g2"),
+        ],
+    )
+    db_path = tmp_path / "dest.c3gffdb"
+    dest = load_annotations(path=path, write_path=db_path)
+    dest._db = _WriterBeforeInsert(dest.db, db_path, "gff")
+    dest.update(linked_db, seqids="s2")
+    expect = [
+        ("s1", "g1", "t1"),
+        ("s2", "g2", "t2"),
+        ("s2", "g2", "t2"),
+        ("s2", "ug", "ut"),
+    ]
+    assert _links(dest) == (expect, len(expect))
+    dest.close()
 
 
 @pytest.mark.parametrize(

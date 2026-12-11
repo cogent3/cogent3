@@ -169,6 +169,10 @@ def _set_schema_version(db: sqlite3.Connection, version: int) -> None:
     db.commit()
 
 
+# lookup ids start at 1, so no row ever has this id
+_UNKNOWN_LOOKUP_ID = -1
+
+
 class LookupTableCache:
     """Manages caching of lookup table IDs for seqid, biotype, source normalization."""
 
@@ -181,28 +185,50 @@ class LookupTableCache:
         self._biotype_reverse: dict[int, str] = {}
         self._source_reverse: dict[int, str] = {}
 
-    def _get_or_create_id(
+    def _find_id(
         self,
         table: str,
         name: str,
         cache: dict[str, int],
         reverse: dict[int, str],
     ) -> int:
-        """Get ID for a name, creating it if necessary."""
+        """Return the ID for a name, or _UNKNOWN_LOOKUP_ID if it is absent."""
         if name in cache:
             return cache[name]
 
         cursor = self._db.execute(f"SELECT id FROM {table} WHERE name = ?", (name,))
         row = cursor.fetchone()
-        if row:
-            cache[name] = row[0]
-            reverse[row[0]] = name
-            return row[0]
+        if row is None:
+            return _UNKNOWN_LOOKUP_ID
+        cache[name] = row[0]
+        reverse[row[0]] = name
+        return row[0]
+
+    def _get_or_create_id(
+        self,
+        table: str,
+        name: str,
+        cache: dict[str, int],
+        reverse: dict[int, str],
+        *,
+        commit: bool = True,
+    ) -> int:
+        """Get ID for a name, creating it if necessary.
+
+        With commit=False a new name is left in the open transaction, so the
+        caller must commit.
+        """
+        found = self._find_id(table, name, cache, reverse)
+        if found != _UNKNOWN_LOOKUP_ID:
+            return found
 
         cursor = self._db.execute(f"INSERT INTO {table} (name) VALUES (?)", (name,))
-        self._db.commit()
+        if commit:
+            self._db.commit()
         new_id = cursor.lastrowid
-        assert new_id is not None
+        if new_id is None:
+            msg = f"no id returned for new {table} name {name!r}"
+            raise RuntimeError(msg)
         cache[name] = new_id
         reverse[new_id] = name
         return new_id
@@ -227,20 +253,34 @@ class LookupTableCache:
             return name
         return None
 
-    def get_seqid_id(self, name: str) -> int:
+    def get_seqid_id(self, name: str, *, commit: bool = True) -> int:
         return self._get_or_create_id(
-            "seqids", name, self._seqid_cache, self._seqid_reverse
+            "seqids", name, self._seqid_cache, self._seqid_reverse, commit=commit
         )
 
-    def get_biotype_id(self, name: str) -> int:
+    def get_biotype_id(self, name: str, *, commit: bool = True) -> int:
         return self._get_or_create_id(
+            "biotypes", name, self._biotype_cache, self._biotype_reverse, commit=commit
+        )
+
+    def get_source_id(self, name: str, *, commit: bool = True) -> int:
+        return self._get_or_create_id(
+            "sources", name, self._source_cache, self._source_reverse, commit=commit
+        )
+
+    def find_seqid_id(self, name: str) -> int:
+        """Return the ID for name without adding it, or _UNKNOWN_LOOKUP_ID."""
+        return self._find_id("seqids", name, self._seqid_cache, self._seqid_reverse)
+
+    def find_biotype_id(self, name: str) -> int:
+        """Return the ID for name without adding it, or _UNKNOWN_LOOKUP_ID."""
+        return self._find_id(
             "biotypes", name, self._biotype_cache, self._biotype_reverse
         )
 
-    def get_source_id(self, name: str) -> int:
-        return self._get_or_create_id(
-            "sources", name, self._source_cache, self._source_reverse
-        )
+    def find_source_id(self, name: str) -> int:
+        """Return the ID for name without adding it, or _UNKNOWN_LOOKUP_ID."""
+        return self._find_id("sources", name, self._source_cache, self._source_reverse)
 
     def get_seqid_name(self, id_val: int) -> str | None:
         return self._get_name_by_id(
@@ -257,6 +297,19 @@ class LookupTableCache:
             "sources", id_val, self._source_cache, self._source_reverse
         )
 
+    def reload(self) -> None:
+        """Discard cached ids and load them again from the db."""
+        for cache in (
+            self._seqid_cache,
+            self._biotype_cache,
+            self._source_cache,
+            self._seqid_reverse,
+            self._biotype_reverse,
+            self._source_reverse,
+        ):
+            cache.clear()
+        self.load_all()
+
     def load_all(self) -> None:
         """Pre-load all lookup tables into cache."""
         for table, cache, reverse in [
@@ -272,6 +325,49 @@ class LookupTableCache:
             except sqlite3.OperationalError:
                 # Table doesn't exist (old schema)
                 pass
+
+
+_LOOKUP_ID_COLUMNS: dict[
+    str,
+    tuple[
+        Callable[[LookupTableCache, int], str | None],
+        Callable[..., int],
+    ],
+] = {
+    "seqid_id": (LookupTableCache.get_seqid_name, LookupTableCache.get_seqid_id),
+    "biotype_id": (LookupTableCache.get_biotype_name, LookupTableCache.get_biotype_id),
+    "source_id": (LookupTableCache.get_source_name, LookupTableCache.get_source_id),
+}
+
+
+def _remap_lookup_ids(
+    rows: PySeq[PySeq[Any]],
+    columns: list[str],
+    src_cache: LookupTableCache,
+    dest_cache: LookupTableCache,
+) -> list[tuple[Any, ...]]:
+    """return rows with lookup ids from src_cache replaced by dest_cache ids
+
+    Only ids present in rows are added to dest_cache, and the additions are
+    not committed. An id of 0 or None is unchanged. An id with no name in
+    src_cache becomes 0.
+    """
+    id_maps: dict[int, dict[int, int]] = {}
+    for i, column in enumerate(columns):
+        if column not in _LOOKUP_ID_COLUMNS:
+            continue
+        get_name, get_id = _LOOKUP_ID_COLUMNS[column]
+        names = {
+            old: get_name(src_cache, old) for old in {row[i] for row in rows} if old
+        }
+        id_maps[i] = {
+            old: get_id(dest_cache, name, commit=False) if name else 0
+            for old, name in names.items()
+        }
+    return [
+        tuple(id_maps[i].get(v, v) if i in id_maps else v for i, v in enumerate(row))
+        for row in rows
+    ]
 
 
 class FeatureDataType(  # When does this have a start and stop key? same with parent_id
@@ -1141,6 +1237,21 @@ class SqliteAnnotationDbMixin:
 
         return self._db
 
+    @contextlib.contextmanager
+    def _lookup_transaction(self) -> Iterator[None]:
+        """Commit on success. On error, roll back and reload the lookup cache.
+
+        Use around code that adds lookup names with commit=False, so a
+        rollback cannot leave the cache holding ids missing from the db.
+        """
+        try:
+            with self.db:
+                yield
+        except BaseException:
+            if self._lookup_cache is not None:
+                self._lookup_cache.reload()
+            raise
+
     def _execute_sql(
         self,
         cmnd: str,
@@ -1183,17 +1294,6 @@ class SqliteAnnotationDbMixin:
         for table_name, entries in by_table.items():
             _resolve_and_insert_hierarchy_edges(self.db, table_name, entries)
         self.db.commit()
-
-    def _get_lookup_ids(
-        self, seqid: str | None, biotype: str | None, source: str | None = None
-    ) -> tuple[int, int, int]:
-        """Get lookup table IDs for seqid, biotype, and source."""
-        if self._lookup_cache is None:
-            return 0, 0, 0
-        seqid_id = self._lookup_cache.get_seqid_id(seqid) if seqid else 0
-        biotype_id = self._lookup_cache.get_biotype_id(biotype) if biotype else 0
-        source_id = self._lookup_cache.get_source_id(source) if source else 0
-        return seqid_id, biotype_id, source_id
 
     def _translate_record_to_ids(self, record: dict[str, Any]) -> dict[str, Any]:
         """Convert seqid/biotype/source strings to IDs for insertion."""
@@ -1249,26 +1349,26 @@ class SqliteAnnotationDbMixin:
             seqid = result.pop("seqid")
             if seqid is not None:
                 if isinstance(seqid, str):
-                    result["seqid_id"] = self._lookup_cache.get_seqid_id(seqid)
+                    result["seqid_id"] = self._lookup_cache.find_seqid_id(seqid)
                 else:
                     # Multiple seqids (tuple, list, set)
                     result["seqid_id"] = tuple(
-                        self._lookup_cache.get_seqid_id(s) for s in seqid
+                        self._lookup_cache.find_seqid_id(s) for s in seqid
                     )
         if "biotype" in result:
             biotype = result.pop("biotype")
             if biotype is not None:
                 if isinstance(biotype, str):
-                    result["biotype_id"] = self._lookup_cache.get_biotype_id(biotype)
+                    result["biotype_id"] = self._lookup_cache.find_biotype_id(biotype)
                 else:
                     # Multiple biotypes (tuple, list, set)
                     result["biotype_id"] = tuple(
-                        self._lookup_cache.get_biotype_id(b) for b in biotype
+                        self._lookup_cache.find_biotype_id(b) for b in biotype
                     )
         if "source" in result:
             source = result.pop("source")
             if source is not None:
-                result["source_id"] = self._lookup_cache.get_source_id(source)
+                result["source_id"] = self._lookup_cache.find_source_id(source)
         return result
 
     def _get_feature_rowid(
@@ -1279,7 +1379,7 @@ class SqliteAnnotationDbMixin:
     ) -> int | None:
         """Get rowid for a feature by name (and optionally biotype)."""
         if biotype and self._lookup_cache is not None:
-            biotype_id = self._lookup_cache.get_biotype_id(biotype)
+            biotype_id = self._lookup_cache.find_biotype_id(biotype)
             sql = f"SELECT rowid FROM {table_name} WHERE name = ? AND biotype_id = ?"
             cursor = self._execute_sql(sql, (name, biotype_id))
         else:
@@ -1489,7 +1589,7 @@ class SqliteAnnotationDbMixin:
         vals: list[Any] = [parent_rowid, table_name]
 
         if biotype is not None and self._lookup_cache is not None:
-            biotype_id = self._lookup_cache.get_biotype_id(biotype)
+            biotype_id = self._lookup_cache.find_biotype_id(biotype)
             sql += " AND f.biotype_id = ?"
             vals.append(biotype_id)
 
@@ -2119,14 +2219,64 @@ class SqliteAnnotationDbMixin:
             for tname in table_names
         }
 
-        for tname in other_db.table_names:
-            sql, vals = _select_records_sql(table_name=tname, conditions=conditions)
-            data = list(other_db._execute_sql(sql, vals))
-            val_placeholder = ", ".join("?" * len(col_order[tname]))
-            sql = f"INSERT INTO {tname} ({', '.join(col_order[tname])}) VALUES ({val_placeholder})"
+        for tname in table_names:
+            sql, vals = _select_records_sql(
+                table_name=tname,
+                conditions=conditions,
+                columns=["rowid", *col_order[tname]],
+            )
+            rows = other_db._execute_sql(sql, vals).fetchall()
+            self._insert_copied_rows(other_db, tname, col_order[tname], rows)
 
+    def _insert_copied_rows(
+        self,
+        other_db: SqliteAnnotationDbMixin,
+        table_name: str,
+        columns: list[str],
+        rows: PySeq[PySeq[Any]],
+    ) -> None:
+        """Insert rows copied from other_db, keeping their names and links.
+
+        Each row is its rowid in other_db, followed by values for columns.
+        Links are copied only when both the parent and the child are in rows.
+        """
+        # waiting links are resolved by name, so resolve them before copied
+        # rows add more names
+        self._flush_pending_hierarchy()
+        other_db._flush_pending_hierarchy()
+        old_rowids = [row[0] for row in rows]
+        data: PySeq[PySeq[Any]] = [tuple(row[1:]) for row in rows]
+        placeholders = ", ".join("?" * len(columns))
+        sql = f"INSERT INTO {table_name} ({', '.join(columns)}) VALUES ({placeholders})"
+        with self._lookup_transaction():
+            if other_db._lookup_cache is not None and self._lookup_cache is not None:
+                data = _remap_lookup_ids(
+                    data, columns, other_db._lookup_cache, self._lookup_cache
+                )
             self.db.executemany(sql, data)
-            self.db.commit()
+            if not (self._can_use_hierarchy() and other_db._can_use_hierarchy()):
+                return
+            # sqlite numbers each inserted row one past the current maximum,
+            # and the open write transaction stops other writers adding rows
+            # until it commits, so the copied rows are the last ones
+            last_rowid: int = self.db.execute(
+                f"SELECT COALESCE(MAX(rowid), 0) FROM {table_name}"
+            ).fetchone()[0]
+            first_rowid = last_rowid - len(old_rowids) + 1
+            new_rowid = {old: first_rowid + i for i, old in enumerate(old_rowids)}
+            links = other_db.db.execute(
+                "SELECT child_id, parent_id FROM feature_hierarchy WHERE table_name = ?",
+                (table_name,),
+            )
+            self.db.executemany(
+                "INSERT OR IGNORE INTO feature_hierarchy "
+                "(child_id, parent_id, table_name) VALUES (?, ?, ?)",
+                [
+                    (new_rowid[child], new_rowid[parent], table_name)
+                    for child, parent in links
+                    if child in new_rowid and parent in new_rowid
+                ],
+            )
 
     def to_json(self) -> str:
         return json.dumps(self.to_rich_dict())
@@ -2227,18 +2377,14 @@ class SqliteAnnotationDbMixin:
                 r["name"]
                 for r in self.db.execute(f"PRAGMA table_info({table_name})").fetchall()
             ]
-            pos = ", ".join("?" * len(cols))
-            sql = f"INSERT INTO {table_name} ({','.join(cols)}) VALUES ({pos});"
-            records = [
-                tuple(record[c] for c in cols)
-                for record in self._get_records_matching(
+            rows = list(
+                self._get_records_matching(
                     table_name=table_name,
+                    columns=("rowid", *cols),
                     **kwargs,
                 )
-            ]
-            with result.db as cursor:
-                cursor.executemany(sql, records)
-                cursor.commit()
+            )
+            result._insert_copied_rows(self, table_name, cols, rows)
 
         return result
 
@@ -2422,63 +2568,70 @@ class GffAnnotationDb(SqliteAnnotationDbMixin, AnnotationDbABC):
         rows: list[tuple[Any, ...]] = []
         pending_parents: list[tuple[int, str]] = []
 
-        for i, record in enumerate(reduced.values()):
-            # our Feature code assumes start always < stop,
-            # we record direction using Strand
-            spans = numpy.array(sorted(record["spans"]), dtype=int)  # sorts the rows
-            spans.sort(axis=1)
-            start = int(spans.min())
-            stop = int(spans.max())
+        with self._lookup_transaction():
+            for i, record in enumerate(reduced.values()):
+                # our Feature code assumes start always < stop,
+                # we record direction using Strand
+                spans = numpy.array(sorted(record["spans"]), dtype=int)  # sorts rows
+                spans.sort(axis=1)
+                start = int(spans.min())
+                stop = int(spans.max())
 
-            # Build a row dict with translated IDs (since GffRecord objects are read-only)
-            row_data: dict[str, Any] = {
-                "start": start,
-                "stop": stop,
-                "spans": spans,
-                "strand": Strand.from_value(record.get("strand")).value,
-                "name": record.get("name"),
-                "parent_id": record.get("parent_id"),
-                "score": record.get("score"),
-                "phase": record.get("phase"),
-                "attributes": record.get("attributes"),
-                "comments": record.get("comments"),
-            }
+                # Build a row dict with translated IDs (since GffRecord objects are
+                # read-only)
+                row_data: dict[str, Any] = {
+                    "start": start,
+                    "stop": stop,
+                    "spans": spans,
+                    "strand": Strand.from_value(record.get("strand")).value,
+                    "name": record.get("name"),
+                    "parent_id": record.get("parent_id"),
+                    "score": record.get("score"),
+                    "phase": record.get("phase"),
+                    "attributes": record.get("attributes"),
+                    "comments": record.get("comments"),
+                }
 
-            # Translate seqid/biotype/source to IDs
-            if self._lookup_cache is not None:
-                row_data["seqid_id"] = (
-                    self._lookup_cache.get_seqid_id(record.get("seqid"))
-                    if record.get("seqid")
-                    else 0
-                )
-                row_data["biotype_id"] = (
-                    self._lookup_cache.get_biotype_id(record.get("biotype"))
-                    if record.get("biotype")
-                    else 0
-                )
-                row_data["source_id"] = (
-                    self._lookup_cache.get_source_id(record.get("source"))
-                    if record.get("source")
-                    else 0
-                )
-            else:
-                row_data["seqid_id"] = 0
-                row_data["biotype_id"] = 0
-                row_data["source_id"] = 0
+                # Translate seqid/biotype/source to IDs
+                if self._lookup_cache is not None:
+                    row_data["seqid_id"] = (
+                        self._lookup_cache.get_seqid_id(
+                            record.get("seqid"), commit=False
+                        )
+                        if record.get("seqid")
+                        else 0
+                    )
+                    row_data["biotype_id"] = (
+                        self._lookup_cache.get_biotype_id(
+                            record.get("biotype"), commit=False
+                        )
+                        if record.get("biotype")
+                        else 0
+                    )
+                    row_data["source_id"] = (
+                        self._lookup_cache.get_source_id(
+                            record.get("source"), commit=False
+                        )
+                        if record.get("source")
+                        else 0
+                    )
+                else:
+                    row_data["seqid_id"] = 0
+                    row_data["biotype_id"] = 0
+                    row_data["source_id"] = 0
 
-            rows.append(tuple(row_data.get(c) for c in col_order))
+                rows.append(tuple(row_data.get(c) for c in col_order))
 
-            if parent_id := record.get("parent_id"):
-                pending_parents.append((i, parent_id))
+                if parent_id := record.get("parent_id"):
+                    pending_parents.append((i, parent_id))
 
-        if not rows:
-            return
+            if not rows:
+                return
 
-        base: int = self.db.execute(
-            "SELECT COALESCE(MAX(rowid), 0) FROM gff"
-        ).fetchone()[0]
-        self.db.executemany(sql, rows)
-        self.db.commit()
+            base: int = self.db.execute(
+                "SELECT COALESCE(MAX(rowid), 0) FROM gff"
+            ).fetchone()[0]
+            self.db.executemany(sql, rows)
 
         # intern parent_id so the many child rows of one transcript share
         # a single string instance in the buffer
@@ -2607,41 +2760,45 @@ class GenbankAnnotationDb(SqliteAnnotationDbMixin, AnnotationDbABC):
         # need to capture genetic code from genbank
         rows: list[tuple[Any, ...]] = []
         exclude = {"translation", "location", "type"}  # location is grabbed directly
-        for record in records:
-            # our Feature code assumes start always < stop,
-            store: dict[str, Any] = {}
-            # we create the location data directly
-            if location := record.get("location", None):
-                store["spans"] = numpy.array(location.get_coordinates(), dtype=int)
-                if strand := location.strand:
-                    store["strand"] = Strand.from_value(strand).value
-                store["start"] = int(store["spans"].min())
-                store["stop"] = int(store["spans"].max())
+        with self._lookup_transaction():
+            for record in records:
+                # our Feature code assumes start always < stop,
+                store: dict[str, Any] = {}
+                # we create the location data directly
+                if location := record.get("location", None):
+                    store["spans"] = numpy.array(location.get_coordinates(), dtype=int)
+                    if strand := location.strand:
+                        store["strand"] = Strand.from_value(strand).value
+                    store["start"] = int(store["spans"].min())
+                    store["stop"] = int(store["spans"].max())
 
-            attrs_keys = record.keys() - exclude
-            biotype = record["type"]
-            name = self._namer(record)
-            if name is None:
-                name = self._make_fake_id(record)
-            store["attributes"] = {k: record[k] for k in attrs_keys}
-            store["name"] = ",".join(name)
+                attrs_keys = record.keys() - exclude
+                biotype = record["type"]
+                name = self._namer(record)
+                if name is None:
+                    name = self._make_fake_id(record)
+                store["attributes"] = {k: record[k] for k in attrs_keys}
+                store["name"] = ",".join(name)
 
-            # Translate seqid/biotype to IDs
-            if self._lookup_cache is not None:
-                store["seqid_id"] = (
-                    self._lookup_cache.get_seqid_id(seqid) if seqid else 0
-                )
-                store["biotype_id"] = (
-                    self._lookup_cache.get_biotype_id(biotype) if biotype else 0
-                )
-            else:
-                store["seqid_id"] = 0
-                store["biotype_id"] = 0
+                # Translate seqid/biotype to IDs
+                if self._lookup_cache is not None:
+                    store["seqid_id"] = (
+                        self._lookup_cache.get_seqid_id(seqid, commit=False)
+                        if seqid
+                        else 0
+                    )
+                    store["biotype_id"] = (
+                        self._lookup_cache.get_biotype_id(biotype, commit=False)
+                        if biotype
+                        else 0
+                    )
+                else:
+                    store["seqid_id"] = 0
+                    store["biotype_id"] = 0
 
-            rows.append(tuple(store.get(c) for c in col_order))
+                rows.append(tuple(store.get(c) for c in col_order))
 
-        self.db.executemany(sql, rows)
-        self.db.commit()
+            self.db.executemany(sql, rows)
 
         del records
 
@@ -2881,7 +3038,6 @@ def _db_from_gff(
         if merged_data:
             db.add_records(merged_data)
 
-    assert db is not None
     db.make_indexes()
     return db
 
