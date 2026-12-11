@@ -1815,6 +1815,60 @@ def test_subset_without_parents_has_no_links(linked_db):
     subset.close()
 
 
+class _WriterBeforeInsert:
+    # wraps a db connection so another connection adds a row to table just
+    # before the first rows are inserted into it
+    def __init__(self, conn, path, table):
+        self._conn = conn
+        self._path = path
+        self._table = table
+        self._written = False
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+    def __enter__(self):
+        return self._conn.__enter__()
+
+    def __exit__(self, *args):
+        return self._conn.__exit__(*args)
+
+    def executemany(self, sql, rows):
+        if not self._written and sql.startswith(f"INSERT INTO {self._table} "):
+            self._written = True
+            other = sqlite3.connect(self._path)
+            other.execute(f"INSERT INTO {self._table} (name) VALUES ('other')")
+            other.commit()
+            other.close()
+        return self._conn.executemany(sql, rows)
+
+
+def test_update_links_with_another_writer(linked_db, tmp_path):
+    # the destination already holds every name in the copy, so the copy
+    # takes no write lock before inserting its rows
+    path = _write_gff(
+        tmp_path / "dest.gff",
+        [
+            _gff_row("s1", "gene", "ID=g1"),
+            _gff_row("s1", "mRNA", "ID=t1;Parent=g1"),
+            _gff_row("s2", "gene", "ID=g2"),
+            _gff_row("s2", "mRNA", "ID=t2;Parent=g2"),
+        ],
+    )
+    db_path = tmp_path / "dest.c3gffdb"
+    dest = load_annotations(path=path, write_path=db_path)
+    dest._db = _WriterBeforeInsert(dest.db, db_path, "gff")
+    dest.update(linked_db, seqids="s2")
+    expect = [
+        ("s1", "g1", "t1"),
+        ("s2", "g2", "t2"),
+        ("s2", "g2", "t2"),
+        ("s2", "ug", "ut"),
+    ]
+    assert _links(dest) == (expect, len(expect))
+    dest.close()
+
+
 @pytest.mark.parametrize(
     "new_span",
     [[[22, 24]], [[9, 20]], [[0, 1]], [[9, 20], [29, 45], [59, 70]]],
