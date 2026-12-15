@@ -1,11 +1,16 @@
 ---
 name: Flag for discontinued
-about: Suggest an idea for this project
+about: identify a function / method / attribute for removal
 title: ''
 labels: ''
 assignees: ''
 
 ---
+
+<!--
+Keep this issue short. Write only what a maintainer needs to read and triage it.
+Do not paste long generated analysis.
+-->
 
 **What should be changed**
 

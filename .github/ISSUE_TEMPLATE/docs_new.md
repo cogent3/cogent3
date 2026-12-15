@@ -7,6 +7,11 @@ assignees: ''
 
 ---
 
+<!--
+Keep this issue short. Write only what a maintainer needs to read and triage it.
+Do not paste long generated analysis.
+-->
+
 **What type of documentation**
 
 Indicate what type of documentation is required:
