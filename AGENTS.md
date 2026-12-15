@@ -22,16 +22,18 @@ general contributor guide, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - Keep the text short: only what a maintainer needs to read and triage it. Do
   not paste generated analysis.
-- Include a minimal working example: the smallest code, plus data if needed,
-  that shows the problem or the behaviour you want.
+- For bug reports and feature requests, include a minimal working example: the
+  smallest code, plus data if needed, that shows the problem or the behaviour
+  you want.
 - Base the issue body on the matching template in `.github/ISSUE_TEMPLATE/`.
 
 ## Pull request content
 
 - One issue per pull request. Make the smallest change that resolves it.
 - For code changes, add or update tests.
-- Before opening, run `uv run nox -s fmt`, `uv run pytest tests -m "not slow"`
-  and `uv run nox -s type_check`. If you changed `doc/`, also run
+- Before opening, run `uv run nox -s fmt`, `uv run pytest tests -m "not slow"`,
+  `uv run pytest --doctest-modules src/cogent3/app` and
+  `uv run nox -s type_check`. If you changed `doc/`, also run
   `uv run nox -s testdocs`.
 - Do not reformat, rename or refactor code unrelated to the issue. `fmt` runs
   over the whole repository, so commit its changes only in files you touched.
