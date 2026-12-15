@@ -7,6 +7,11 @@ assignees: ''
 
 ---
 
+<!--
+Keep this issue short. Write only what a maintainer needs to read and triage it.
+Do not paste long generated analysis.
+-->
+
 **What should be changed**
 
 Deprecated means a function, method or argument is going to be replaced in the code base.

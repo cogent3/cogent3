@@ -7,11 +7,19 @@ assignees: ''
 
 ---
 
+<!--
+Keep this issue short. Write only what a maintainer needs to read and triage it.
+Do not paste long generated analysis.
+
+Include a minimal working example: the smallest code, plus data if needed, that
+triggers the bug. Issues without one may be closed.
+-->
+
 **Describe the bug**
 A clear and concise description of what the bug is.
 
 **To Reproduce**
-Steps to reproduce the behavior as code or an attached script, e.g.
+The smallest code that triggers the bug, e.g.
 
 ```python
 import cogent3
@@ -19,7 +27,7 @@ import cogent3
 # some statements
 ```
 
-It's really useful if you provide a small data set too!
+If the bug depends on data, attach the smallest data set that triggers it.
 
 **Expected behavior**
 A clear and concise description of what you expected to happen.

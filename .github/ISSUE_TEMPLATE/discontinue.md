@@ -7,6 +7,11 @@ assignees: ''
 
 ---
 
+<!--
+Keep this issue short. Write only what a maintainer needs to read and triage it.
+Do not paste long generated analysis.
+-->
+
 **What should be changed**
 
 Discontinued means a function, method or argument is going to be deleted entirely from the code base and is not being replaced. 
