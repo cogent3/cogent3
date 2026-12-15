@@ -1,6 +1,6 @@
 ---
 name: Flag for discontinued
-about: Suggest an idea for this project
+about: identify a function / method / attribute for removal
 title: ''
 labels: ''
 assignees: ''
