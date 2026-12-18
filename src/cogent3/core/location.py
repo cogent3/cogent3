@@ -16,7 +16,7 @@ from typing import Any, Self, TypeVar, cast, overload
 import numba
 import numpy
 from numpy.typing import NDArray
-from scinexus.deserialise import get_class, register_deserialiser
+from scinexus.deserialise import register_deserialiser
 from scinexus.misc import get_object_provenance
 
 from cogent3._version import __version__
@@ -1570,10 +1570,16 @@ class IndelMap(MapABC):
 
     @classmethod
     def from_rich_dict(cls, map_element: dict[str, Any]) -> IndelMap:
+        """Create an IndelMap from the output of ``to_rich_dict``.
+
+        Raises ValueError if the type is not IndelMap.
+        """
         map_element = dict(map_element)
         map_element.pop("version", None)
         type_ = map_element.pop("type", None)
-        assert get_class(type_) == cls
+        if type_ != get_object_provenance(cls):
+            msg = f"cannot deserialise {type_!r} as {cls.__name__}"
+            raise ValueError(msg)
         map_element["gap_pos"] = numpy.array(map_element["gap_pos"])
         map_element["cum_gap_lengths"] = numpy.array(map_element["cum_gap_lengths"])
 
