@@ -2166,7 +2166,7 @@ class FeatureMap(MapABC):
             element = dict(element)
             element.pop("version", None)
             span_type = element.pop("type")
-            klass = _SPAN_CLASSES.get(span_type)
+            klass = _SPAN_CLASSES.get(span_type) if isinstance(span_type, str) else None
             if klass is None:
                 msg = f"unknown span type {span_type!r}"
                 raise ValueError(msg)
@@ -2331,7 +2331,7 @@ def _(index: FeatureMap, length: int) -> tuple[int, int, int | None]:
 
 def deserialise_map_spans(map_element: dict[str, Any]) -> MapABC:
     type_ = map_element["type"]
-    if type_.endswith(".Map"):
+    if isinstance(type_, str) and type_.endswith(".Map"):
         # old style Map
         map_element = dict(map_element)
         map_element["type"] = type_.replace(".Map", ".FeatureMap")
