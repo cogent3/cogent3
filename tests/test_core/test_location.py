@@ -1204,6 +1204,31 @@ def test_map_from_rich_dict_rejects_unknown_map_type(loader):
         loader(data)
 
 
+@pytest.mark.parametrize("bad_type", [None, 1, ["x"], {"x": 1}])
+@pytest.mark.parametrize("loader", [FeatureMap.from_rich_dict, deserialise_map_spans])
+def test_map_from_rich_dict_rejects_non_string_span_type(loader, bad_type):
+    data = _featuremap_rich_dict()
+    data["spans"][1]["type"] = bad_type
+    with pytest.raises(ValueError, match="unknown span type"):
+        loader(data)
+
+
+@pytest.mark.parametrize("bad_type", [None, 1, ["x"], {"x": 1}])
+@pytest.mark.parametrize(
+    ("make_data", "loader"),
+    [
+        (_indelmap_rich_dict, IndelMap.from_rich_dict),
+        (_featuremap_rich_dict, FeatureMap.from_rich_dict),
+        (_featuremap_rich_dict, deserialise_map_spans),
+    ],
+)
+def test_map_from_rich_dict_rejects_non_string_map_type(make_data, loader, bad_type):
+    data = make_data()
+    data["type"] = bad_type
+    with pytest.raises(ValueError, match="cannot deserialise"):
+        loader(data)
+
+
 @pytest.mark.parametrize(
     ("make_data", "loader"),
     [
