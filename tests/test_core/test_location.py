@@ -1,5 +1,6 @@
 import copy
 import re
+import uuid
 from itertools import combinations
 
 import numpy
@@ -1201,6 +1202,29 @@ def test_map_from_rich_dict_rejects_unknown_map_type(loader):
     data["type"] = "os.makedirs"
     with pytest.raises(ValueError, match="os.makedirs"):
         loader(data)
+
+
+@pytest.mark.parametrize(
+    ("make_data", "loader"),
+    [
+        (_indelmap_rich_dict, IndelMap.from_rich_dict),
+        (_featuremap_rich_dict, FeatureMap.from_rich_dict),
+        (_featuremap_rich_dict, deserialise_map_spans),
+    ],
+)
+def test_map_from_rich_dict_does_not_import_type_module(
+    make_data, loader, tmp_path, monkeypatch
+):
+    # a unique name means a module imported by an earlier case cannot mask this one
+    module_name = f"c3_probe_{uuid.uuid4().hex}"
+    marker = tmp_path / "imported"
+    (tmp_path / f"{module_name}.py").write_text(f"open({str(marker)!r}, 'w').close()\n")
+    monkeypatch.syspath_prepend(tmp_path)
+    data = make_data()
+    data["type"] = f"{module_name}.IndelMap"
+    with pytest.raises(ValueError, match=module_name):
+        loader(data)
+    assert not marker.exists()
 
 
 @pytest.mark.parametrize(
