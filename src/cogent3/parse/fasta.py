@@ -1,5 +1,6 @@
 """Parsers for FASTA and related formats."""
 
+import codecs
 import io
 import os
 import pathlib
@@ -266,16 +267,43 @@ def _process_fasta_record(
     record: bytes,
     converter: typing.Callable[[bytes], OutTypes],
     label_to_name: RenamerType,
+    start: int = 0,
 ) -> tuple[str, OutTypes] | None:
-    if not record:
-        return None
-    eol = record.find(b"\n")
+    # an offset rather than removeprefix avoids copying a chromosome-sized record
+    if record.startswith(b">", start):
+        start += 1
+    eol = record.find(b"\n", start)
     if eol == -1:
-        return None
-    label = record[:eol].strip().decode("utf8")
+        # splitting on b"\n>" leaves no newline after a label-only record
+        label_bytes, seq = record[start:].strip(), b""
+        if not label_bytes:
+            return None
+    else:
+        label_bytes, seq = record[start:eol].strip(), record[eol + 1 :]
+    label = label_bytes.decode("utf8")
     if label_to_name:
         label = label_to_name(label)
-    return label, converter(record[eol + 1 :])
+    return label, converter(seq)
+
+
+def _iter_records_to_seqs(
+    records: typing.Iterable[bytes],
+    converter: OptConverterType,
+    label_to_name: RenamerType,
+) -> typing.Iterator[tuple[str, OutTypes]]:
+    if converter is None:
+        converter = minimal_converter()
+    records = iter(records)
+    # a byte order mark can only begin the input, so only the first record is checked
+    first = next(records, b"")
+    start = len(codecs.BOM_UTF8) if first.startswith(codecs.BOM_UTF8) else 0
+    result = _process_fasta_record(first, converter, label_to_name, start)
+    if result is not None:
+        yield result
+    for record in records:
+        result = _process_fasta_record(record, converter, label_to_name)
+        if result is not None:
+            yield result
 
 
 def _iter_fasta_records_from_path(
@@ -284,12 +312,11 @@ def _iter_fasta_records_from_path(
     label_to_name: RenamerType,
     chunk_size: int | None,
 ) -> typing.Iterable[tuple[str, OutTypes]]:
-    if converter is None:
-        converter = minimal_converter()
-    for record in iter_record_chunks(path=path, delimiter=b">", chunk_size=chunk_size):
-        result = _process_fasta_record(record, converter, label_to_name)
-        if result is not None:
-            yield result
+    yield from _iter_records_to_seqs(
+        iter_record_chunks(path=path, delimiter=b"\n>", chunk_size=chunk_size),
+        converter,
+        label_to_name,
+    )
 
 
 @iter_fasta_records.register
@@ -300,12 +327,7 @@ def _(
     label_to_name: RenamerType = str,
     chunk_size: int | None = 5_000_000,
 ) -> typing.Iterable[tuple[str, OutTypes]]:
-    if converter is None:
-        converter = minimal_converter()
-    for record in data.split(b">"):
-        result = _process_fasta_record(record, converter, label_to_name)
-        if result is not None:
-            yield result
+    yield from _iter_records_to_seqs(data.split(b"\n>"), converter, label_to_name)
 
 
 @iter_fasta_records.register

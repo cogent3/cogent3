@@ -238,3 +238,58 @@ def test_iter_fasta_records_chunk_size(DATA_DIR, chunk_size):
     path = DATA_DIR / "brca1.fasta"
     got = dict(iter_fasta_records(path, chunk_size=chunk_size))
     assert len(got) == 55
+
+
+@pytest.mark.parametrize(
+    ("data", "expect"),
+    [
+        pytest.param(
+            ">chr1 a>b\nACGT\n>chr2\nTTTT\n",
+            [("chr1 a>b", "ACGT"), ("chr2", "TTTT")],
+            id="gt-in-label",
+        ),
+        pytest.param(
+            ">a\nAC>GT\n>b\nTT\n", [("a", "AC>GT"), ("b", "TT")], id="gt-in-seq"
+        ),
+        pytest.param(
+            ">x\nAC\n>a\n>b\nGT\n",
+            [("x", "AC"), ("a", ""), ("b", "GT")],
+            id="empty-seq",
+        ),
+        pytest.param(
+            ">a\nAC\n>b", [("a", "AC"), ("b", "")], id="last-record-label-only"
+        ),
+        pytest.param(">>a\nAC\n", [(">a", "AC")], id="double-gt"),
+        pytest.param("\n>a\nAC\n", [("a", "AC")], id="leading-blank-line"),
+        pytest.param(
+            "\N{BYTE ORDER MARK}>a\nAC\n>b\nGT\n",
+            [("a", "AC"), ("b", "GT")],
+            id="utf8-bom",
+        ),
+        pytest.param(
+            "\N{BYTE ORDER MARK}\n>a\nAC\n", [("a", "AC")], id="utf8-bom-blank-line"
+        ),
+        pytest.param(
+            ">a\nAC\n>\N{BYTE ORDER MARK}b\nGT\n",
+            [("a", "AC"), ("\N{BYTE ORDER MARK}b", "GT")],
+            id="utf8-bom-mid-file",
+        ),
+    ],
+)
+@pytest.mark.parametrize("eol", ["\n", "\r\n"], ids=["unix", "windows"])
+@pytest.mark.parametrize(
+    ("from_path", "chunk_size"),
+    [(False, None), (True, 1), (True, 2), (True, 3), (True, None)],
+    ids=["bytes", "path-1", "path-2", "path-3", "path-whole"],
+)
+def test_iter_fasta_records_split_at_line_start(
+    tmp_path, data, expect, eol, from_path, chunk_size
+):
+    data = data.replace("\n", eol).encode("utf8")
+    if not from_path:
+        got = list(iter_fasta_records(data))
+    else:
+        path = tmp_path / "seqs.fasta"
+        path.write_bytes(data)
+        got = list(iter_fasta_records(path, chunk_size=chunk_size))
+    assert got == expect
