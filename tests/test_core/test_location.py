@@ -1,5 +1,6 @@
 import copy
 import re
+import uuid
 from itertools import combinations
 
 import numpy
@@ -1174,6 +1175,104 @@ def test_map_from_rich_dict_leaves_input_unchanged(make_data, loader):
     assert data == expected
     second = loader(data)
     assert second.to_rich_dict() == first.to_rich_dict()
+
+
+@pytest.mark.parametrize("loader", [FeatureMap.from_rich_dict, deserialise_map_spans])
+def test_map_from_rich_dict_lost_spans(loader):
+    fmap = FeatureMap(
+        spans=[TerminalPadding(2), Span(0, 5), LostSpan(3)], parent_length=10
+    )
+    got = loader(fmap.to_rich_dict())
+    assert got.to_rich_dict() == fmap.to_rich_dict()
+
+
+@pytest.mark.parametrize("loader", [FeatureMap.from_rich_dict, deserialise_map_spans])
+def test_map_from_rich_dict_rejects_unknown_span_type(loader, tmp_path):
+    target = tmp_path / "made"
+    data = _featuremap_rich_dict()
+    data["spans"][1] = {"type": "os.makedirs", "name": str(target)}
+    with pytest.raises(ValueError, match="os.makedirs"):
+        loader(data)
+    assert not target.exists()
+
+
+@pytest.mark.parametrize("loader", [FeatureMap.from_rich_dict, deserialise_map_spans])
+def test_map_from_rich_dict_rejects_unknown_map_type(loader):
+    data = _featuremap_rich_dict()
+    data["type"] = "os.makedirs"
+    with pytest.raises(ValueError, match="os.makedirs"):
+        loader(data)
+
+
+@pytest.mark.parametrize("bad_type", [None, 1, ["x"], {"x": 1}])
+@pytest.mark.parametrize("loader", [FeatureMap.from_rich_dict, deserialise_map_spans])
+def test_map_from_rich_dict_rejects_non_string_span_type(loader, bad_type):
+    data = _featuremap_rich_dict()
+    data["spans"][1]["type"] = bad_type
+    with pytest.raises(ValueError, match="unknown span type"):
+        loader(data)
+
+
+@pytest.mark.parametrize("bad_type", [None, 1, ["x"], {"x": 1}])
+@pytest.mark.parametrize(
+    ("make_data", "loader"),
+    [
+        (_indelmap_rich_dict, IndelMap.from_rich_dict),
+        (_featuremap_rich_dict, FeatureMap.from_rich_dict),
+        (_featuremap_rich_dict, deserialise_map_spans),
+    ],
+)
+def test_map_from_rich_dict_rejects_non_string_map_type(make_data, loader, bad_type):
+    data = make_data()
+    data["type"] = bad_type
+    with pytest.raises(ValueError, match="cannot deserialise"):
+        loader(data)
+
+
+@pytest.mark.parametrize("loader", [FeatureMap.from_rich_dict, deserialise_map_spans])
+def test_map_from_rich_dict_rejects_missing_span_type(loader):
+    data = _featuremap_rich_dict()
+    del data["spans"][1]["type"]
+    with pytest.raises(ValueError, match="unknown span type"):
+        loader(data)
+
+
+@pytest.mark.parametrize(
+    ("make_data", "loader"),
+    [
+        (_indelmap_rich_dict, IndelMap.from_rich_dict),
+        (_featuremap_rich_dict, FeatureMap.from_rich_dict),
+        (_featuremap_rich_dict, deserialise_map_spans),
+    ],
+)
+def test_map_from_rich_dict_rejects_missing_map_type(make_data, loader):
+    data = make_data()
+    del data["type"]
+    with pytest.raises(ValueError, match="cannot deserialise"):
+        loader(data)
+
+
+@pytest.mark.parametrize(
+    ("make_data", "loader"),
+    [
+        (_indelmap_rich_dict, IndelMap.from_rich_dict),
+        (_featuremap_rich_dict, FeatureMap.from_rich_dict),
+        (_featuremap_rich_dict, deserialise_map_spans),
+    ],
+)
+def test_map_from_rich_dict_does_not_import_type_module(
+    make_data, loader, tmp_path, monkeypatch
+):
+    # a unique name means a module imported by an earlier case cannot mask this one
+    module_name = f"c3_probe_{uuid.uuid4().hex}"
+    marker = tmp_path / "imported"
+    (tmp_path / f"{module_name}.py").write_text(f"open({str(marker)!r}, 'w').close()\n")
+    monkeypatch.syspath_prepend(tmp_path)
+    data = make_data()
+    data["type"] = f"{module_name}.IndelMap"
+    with pytest.raises(ValueError, match=module_name):
+        loader(data)
+    assert not marker.exists()
 
 
 @pytest.mark.parametrize(
