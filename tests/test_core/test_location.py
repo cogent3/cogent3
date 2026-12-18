@@ -1176,6 +1176,33 @@ def test_map_from_rich_dict_leaves_input_unchanged(make_data, loader):
     assert second.to_rich_dict() == first.to_rich_dict()
 
 
+@pytest.mark.parametrize("loader", [FeatureMap.from_rich_dict, deserialise_map_spans])
+def test_map_from_rich_dict_lost_spans(loader):
+    fmap = FeatureMap(
+        spans=[TerminalPadding(2), Span(0, 5), LostSpan(3)], parent_length=10
+    )
+    got = loader(fmap.to_rich_dict())
+    assert got.to_rich_dict() == fmap.to_rich_dict()
+
+
+@pytest.mark.parametrize("loader", [FeatureMap.from_rich_dict, deserialise_map_spans])
+def test_map_from_rich_dict_rejects_unknown_span_type(loader, tmp_path):
+    target = tmp_path / "made"
+    data = _featuremap_rich_dict()
+    data["spans"][1] = {"type": "os.makedirs", "name": str(target)}
+    with pytest.raises(ValueError, match="os.makedirs"):
+        loader(data)
+    assert not target.exists()
+
+
+@pytest.mark.parametrize("loader", [FeatureMap.from_rich_dict, deserialise_map_spans])
+def test_map_from_rich_dict_rejects_unknown_map_type(loader):
+    data = _featuremap_rich_dict()
+    data["type"] = "os.makedirs"
+    with pytest.raises(ValueError, match="os.makedirs"):
+        loader(data)
+
+
 @pytest.mark.parametrize(
     ("error_type", "locations"),
     [(ValueError, ((-2, 2),)), (RuntimeError, ((20, 25),))],
