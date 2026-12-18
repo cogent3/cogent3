@@ -551,6 +551,9 @@ class TerminalPadding(_LostSpan):
 IntTypes = int | numpy.integer
 NumpyIntArrayType = NDArray[numpy.integer]
 SpanTypes = Span | _LostSpan
+_SPAN_CLASSES: dict[str, type[SpanTypes]] = {
+    get_object_provenance(klass): klass for klass in (Span, _LostSpan, TerminalPadding)
+}
 SeqSpanTypes = PySeq[SpanTypes]
 
 
@@ -2141,19 +2144,27 @@ class FeatureMap(MapABC):
 
     @classmethod
     def from_rich_dict(cls, map_element: dict[str, Any]) -> FeatureMap:
-        from scinexus.deserialise import get_class
+        """Create a FeatureMap from the output of ``to_rich_dict``.
 
+        Raises ValueError if the map type or any span type is not a known
+        cogent3 class.
+        """
         map_element = dict(map_element)
         map_element.pop("version", None)
         type_ = map_element.pop("type")
-        assert get_class(type_) == cls
+        if type_ != get_object_provenance(cls):
+            msg = f"cannot deserialise {type_!r} as {cls.__name__}"
+            raise ValueError(msg)
         spans: list[SpanTypes] = []
         for element in map_element.pop("spans"):
             element = dict(element)
             element.pop("version", None)
-            klass = get_class(element.pop("type"))
-            instance = klass(**element)
-            spans.append(instance)
+            span_type = element.pop("type")
+            klass = _SPAN_CLASSES.get(span_type)
+            if klass is None:
+                msg = f"unknown span type {span_type!r}"
+                raise ValueError(msg)
+            spans.append(klass(**element))
 
         map_element["spans"] = spans
         return cls(**map_element)
@@ -2313,23 +2324,12 @@ def _(index: FeatureMap, length: int) -> tuple[int, int, int | None]:
 
 
 def deserialise_map_spans(map_element: dict[str, Any]) -> MapABC:
-    map_element = dict(map_element)
-    map_element.pop("version", None)
-    type_ = map_element.pop("type")
+    type_ = map_element["type"]
     if type_.endswith(".Map"):
         # old style Map
-        type_ = type_.replace(".Map", ".FeatureMap")
+        map_element = dict(map_element)
+        map_element["type"] = type_.replace(".Map", ".FeatureMap")
         for k in ("tidy", "termini_unknown"):
             map_element.pop(k, None)
 
-    map_klass = get_class(type_)
-    spans: list[SpanTypes] = []
-    for element in map_element["spans"]:
-        element = dict(element)
-        element.pop("version", None)
-        klass = get_class(element.pop("type"))
-        instance = klass(**element)
-        spans.append(instance)
-
-    map_element["spans"] = spans
-    return map_klass(**map_element)
+    return FeatureMap.from_rich_dict(map_element)
