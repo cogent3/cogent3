@@ -1521,7 +1521,7 @@ wheels = [
 
 [[package]]
 name = "iplotx"
-version = "1.8.0"
+version = "1.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "matplotlib" },
@@ -1529,9 +1529,9 @@ dependencies = [
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "pandas" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/7b/f0/59a226031a361addbe3d7859d8318e8606f6fe5f0a2a7bdbc92f6f803f5e/iplotx-1.8.0.tar.gz", hash = "sha256:80976dc22f9fc3c56ee19fe784fb585bb8eaf2dda5a581d3f8846a63040b8228", size = 2028263, upload-time = "2026-05-04T05:14:11.856Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ca/14/ef07f0e95b3c7e4cb62118ed3fb42c96d596d745e163569877e44a1c45fa/iplotx-1.9.0.tar.gz", hash = "sha256:0a05a3b5292381e73af45b5d41d9141bb7bd6d498a71f49881a22e99bcddecc7", size = 2055327, upload-time = "2026-12-07T22:09:33.513Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/49/80/986fd986798feb76abd80cf9fe4b8efb923bf8d0327c7e44d40db0681a55/iplotx-1.8.0-py3-none-any.whl", hash = "sha256:15ed97fb775bc5b19749af11a74a0392caaf3aaa033acef7624cc3ba31c75283", size = 100729, upload-time = "2026-05-04T05:14:10.012Z" },
+    { url = "https://files.pythonhosted.org/packages/96/50/c2f155656eeea6ca4fe27e0f225ee36c2f5ef82fca5128442400e915a572/iplotx-1.9.0-py3-none-any.whl", hash = "sha256:8bd22dcc1c3c4fa4a89bbc573ce864ccd938771d8c1d0a9265e29aadcd0c9109", size = 101693, upload-time = "2026-12-07T22:09:31.864Z" },
 ]
 
 [[package]]
